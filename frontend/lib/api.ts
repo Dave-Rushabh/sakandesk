@@ -3,8 +3,8 @@
 import "server-only";
 import { readSession } from "./session";
 import type {
-  Board, BuildingName, BuildingView, CostReport, DemoAccount, HistoryEvent, Home, ImportReport, Me, Page, Role,
-  StaffMember, TicketDetail,
+  Answer, Board, BuildingName, BuildingView, CostReport, DemoAccount, HistoryEvent, Home, ImportReport, Me, Page, Role,
+  StaffMember, TicketDetail, TrackedTicket,
 } from "./types";
 
 export class ApiError extends Error {
@@ -58,6 +58,11 @@ export const api = {
   draft: (id: number) => post<TicketDetail>(`/tickets/${id}/draft`),
   review: (id: number, decision: "approve" | "reject") => post<TicketDetail>(`/drafts/${id}/${decision}`),
 
+  editDraft: (id: number, body: string) => post<TicketDetail>(`/drafts/${id}`, { body }, "PATCH"),
+  message: (id: number, body: string) => post<TicketDetail>(`/tickets/${id}/messages`, { body }),
+  solve: (id: number) => post<TicketDetail>(`/tickets/${id}/solve`),
+  ask: (question: string, language: string) => post<Answer>("/ask", { question, language }),
+
   history: (search: Search) => request<Page<HistoryEvent>>(`/history?${query(search)}`),
   costs: () => request<CostReport>("/metrics/cost"),
   staff: () => request<StaffMember[]>("/staff"),
@@ -72,11 +77,29 @@ export const api = {
   },
 };
 
-// The tenant's page uses its own key and never the session: it can send requests, not read them.
+// The tenant's page uses its own key and never the session. It can send requests, and read one
+// request only with the secret token from that tenant's link.
 const intakeKey = () => ({ "X-Intake-Key": process.env.INTAKE_API_KEY ?? "" });
 export const intake = {
   enabled: () => Boolean(process.env.INTAKE_API_KEY),
   buildings: () => send<BuildingName[]>("/intake/buildings", {}, intakeKey()),
   send: (body: { reference: string; building: string; unit: string; name: string; phone: string | null; message: string }) =>
-    send<{ ticket_id: number }>("/intake/requests", { method: "POST", body: JSON.stringify(body) }, intakeKey()),
+    send<{ ticket_id: number; track_token: string }>("/intake/requests", { method: "POST", body: JSON.stringify(body) }, intakeKey()),
+  track: (token: string) => send<TrackedTicket>(`/intake/track/${encodeURIComponent(token)}`, {}, intakeKey()),
+  write: (token: string, body: string) =>
+    send<TrackedTicket>(`/intake/track/${encodeURIComponent(token)}/messages`, { method: "POST", body: JSON.stringify({ body }) }, intakeKey()),
 };
+
+/** Pass a live stream from the API to the browser. The keys stay here, on the server. */
+export async function liveStream(request: Request, path: string, headers: Record<string, string>) {
+  const lastSeen = request.headers.get("last-event-id");
+  const upstream = await fetch(`${process.env.API_URL ?? "http://localhost:8000"}/api${path}`, {
+    headers: { ...headers, ...(lastSeen && { "Last-Event-ID": lastSeen }) },
+    cache: "no-store",
+    signal: request.signal, // Stop when the person closes the page.
+  }).catch(() => null);
+  if (!upstream?.ok) return new Response(null, { status: upstream?.status ?? 502 });
+  return new Response(upstream.body, {
+    headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no" },
+  });
+}

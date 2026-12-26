@@ -67,4 +67,13 @@ curl https://API_ADDRESS/api/intake/requests \
        "name": "Priya Nair", "phone": "+971 50 123 4567", "message": "The AC stopped"}'
 ```
 
-The answer never says who lives in a home, and one home can send 5 requests a day.
+The answer never says who lives in a home, and one home can send 5 requests a day. It contains a
+`track_token`: show the tenant a page for it, and use these with the same key.
+
+| Request | What it does |
+|---|---|
+| `GET /api/intake/track/{track_token}` | The status, visit and chat of that one request |
+| `POST /api/intake/track/{track_token}/messages` | A new message from the tenant: `{"body": "..."}` |
+| `GET /api/intake/track/{track_token}/live` | Says `changed` when there is something new |
+
+Changing `INTAKE_API_KEY` makes all existing tenant links stop working.

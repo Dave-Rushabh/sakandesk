@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { signOut } from "@/lib/actions";
+import { Live } from "./live";
 import { dictionaries, type Locale } from "@/lib/i18n";
 import type { Me } from "@/lib/types";
 
@@ -25,7 +26,11 @@ export function Nav({ locale, me }: { locale: Locale; me: Me }) {
 
   return (
     <nav className="nav" aria-label={t.label}>
-      {link("", t.board)}
+      <Live url="/live" />
+      <span className="with-badge">
+        {link("", t.board)}
+        {me.new_messages > 0 && <span className="badge" title={dictionaries[locale].newMessage}>{me.new_messages}</span>}
+      </span>
       {can("see_history") && link("/history", t.history, "wide-only")}
       {can("see_costs") && link("/costs", t.costs, "wide-only")}
       <LanguageSwitch locale={locale} />

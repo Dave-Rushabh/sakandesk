@@ -21,7 +21,8 @@ NO_INPUT = {"type": "object", "properties": {}, "additionalProperties": False}
 TOOL_DEFINITIONS = [
     {
         "name": "get_tenant_and_lease",
-        "description": "Get the tenant's name, unit, and the repair-cost rule in their lease.",
+        "description": "Get the person's name, unit, booked visit and, if they are on the lease, "
+        "its repair-cost rule.",
         "input_schema": NO_INPUT,
     },
     {
@@ -99,12 +100,20 @@ class Toolbox:
                 Lease.end_date >= today,
             )
         )
+        # The website doesn't prove who is writing. Someone who isn't on the lease must not learn
+        # the tenant's name or lease terms from our reply.
+        on_lease = self.ticket.reporter_is_on_lease
+        visit = self.ticket.booked_visit
         return {
-            "tenant_name": self.ticket.tenant.name,
+            "name": self.ticket.contact_name or self.ticket.tenant.name,
+            "is_on_lease": on_lease,
+            "booked_visit": visit and visit.starts_at.astimezone(DUBAI).strftime("%A %d %B, %H:%M"),
             "preferred_language": self.ticket.tenant.preferred_language,
             "unit": self.ticket.unit.number,
             "building": self.ticket.unit.building.name_en,
-            "tenant_pays_repairs_below_aed": lease.tenant_pays_below_aed if lease else None,
+            "tenant_pays_repairs_below_aed": (
+                lease.tenant_pays_below_aed if lease and on_lease else None
+            ),
         }
 
     def find_free_slots(self, category: str) -> list[dict]:

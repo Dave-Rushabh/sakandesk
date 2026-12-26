@@ -43,7 +43,8 @@ class TicketStatus(StrEnum):
     NEW = "new"
     TRIAGED = "triaged"
     AWAITING_APPROVAL = "awaiting_approval"
-    APPROVED = "approved"
+    APPROVED = "approved"  # Answered: the tenant has a reply.
+    SOLVED = "solved"
 
 
 class ReviewStatus(StrEnum):
@@ -55,6 +56,11 @@ class ReviewStatus(StrEnum):
 class TicketSource(StrEnum):
     STAFF = "staff"
     WEBSITE = "website"
+
+
+class Author(StrEnum):
+    TENANT = "tenant"
+    TEAM = "team"
 
 
 class Role(StrEnum):
@@ -73,8 +79,12 @@ class Action(StrEnum):
     REQUEST_RECEIVED = "request_received"
     REQUEST_SORTED = "request_sorted"
     DRAFT_WRITTEN = "draft_written"
+    DRAFT_EDITED = "draft_edited"
     DRAFT_APPROVED = "draft_approved"
     DRAFT_REJECTED = "draft_rejected"
+    MESSAGE_SENT = "message_sent"
+    MESSAGE_RECEIVED = "message_received"
+    REQUEST_SOLVED = "request_solved"
     DATA_IMPORTED = "data_imported"
     STAFF_ADDED = "staff_added"
     STAFF_CHANGED = "staff_changed"
@@ -150,9 +160,31 @@ class Ticket(Base):
     summary_ar: Mapped[str | None] = mapped_column(Text)
     needs_human: Mapped[bool] = mapped_column(default=False)
 
+    # True from the moment the tenant writes until someone answers.
+    has_new_message: Mapped[bool] = mapped_column(default=False)
+    solved_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+
     tenant: Mapped[Tenant] = relationship()
     unit: Mapped[Unit] = relationship()
     drafts: Mapped[list[Draft]] = relationship(back_populates="ticket", order_by="Draft.id")
+    messages: Mapped[list[Message]] = relationship(order_by="Message.id")
+
+    @property
+    def reply_language(self) -> Language:
+        """The language the tenant wrote in, or their usual one."""
+        return self.language or self.tenant.preferred_language
+
+    @property
+    def reporter_is_on_lease(self) -> bool:
+        """The website doesn't prove who is writing, so compare the names."""
+        if self.contact_name is None:
+            return True  # Added by staff, who know the tenant.
+        return self.contact_name.casefold().split() == self.tenant.name.casefold().split()
+
+    @property
+    def booked_visit(self) -> TechnicianSlot | None:
+        booked = [x.proposed_slot for x in self.drafts if x.status == ReviewStatus.APPROVED]
+        return next((slot for slot in reversed(booked) if slot), None)
 
 
 class TechnicianSlot(Base):
@@ -176,11 +208,31 @@ class Draft(Base):
     body_ar: Mapped[str] = mapped_column(Text)
     status: Mapped[ReviewStatus] = mapped_column(default=ReviewStatus.PENDING)
     proposed_slot_id: Mapped[int | None] = mapped_column(ForeignKey("technician_slots.id"))
+    # True when a person changed the text that will be sent.
+    edited: Mapped[bool] = mapped_column(default=False)
     # Which tools were called, in order, so staff can see what the reply is based on.
     steps: Mapped[list[str]] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
     ticket: Mapped[Ticket] = relationship(back_populates="drafts")
     proposed_slot: Mapped[TechnicianSlot | None] = relationship()
+
+
+class Message(Base):
+    """One message in the chat between the tenant and the team."""
+
+    __tablename__ = "messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id"), index=True)
+    author: Mapped[Author]
+    staff_id: Mapped[int | None] = mapped_column(ForeignKey("staff.id"))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+    staff: Mapped[Staff | None] = relationship()
+
+    @property
+    def staff_name(self) -> str | None:
+        return self.staff.name if self.staff else None
 
 
 class AIRun(Base):

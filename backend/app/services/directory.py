@@ -34,7 +34,7 @@ def current_lease():
 
 def find_tickets(text: str | None, *, answered: bool = False) -> Select:
     query = select(Ticket).join(Ticket.unit).join(Unit.building).join(Ticket.tenant)
-    is_answered = Ticket.status == TicketStatus.APPROVED
+    is_answered = Ticket.status.in_([TicketStatus.APPROVED, TicketStatus.SOLVED])
     query = query.where(is_answered if answered else ~is_answered)
     return matches(
         query,
@@ -109,7 +109,7 @@ def skyline(session: Session, found: Select, how_many: int = 2) -> list[Building
         for unit_id, ticket_id, urgency, status in homes:
             if unit_id not in seen:  # One window shows its most urgent request.
                 seen.add(unit_id)
-                answered = status == TicketStatus.APPROVED
+                answered = status in (TicketStatus.APPROVED, TicketStatus.SOLVED)
                 view.lit.append(
                     LitHome(
                         unit_id=unit_id, ticket_id=ticket_id, urgency=urgency, answered=answered
@@ -123,3 +123,7 @@ with_places = (
     selectinload(Ticket.tenant),
     selectinload(Ticket.unit).selectinload(Unit.building),
 )
+
+
+def count(session: Session, query: Select) -> int:
+    return session.scalar(select(func.count()).select_from(query.order_by(None).subquery()))

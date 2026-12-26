@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { api, ApiError, intake } from "./api";
 import { isLocale, type ErrorCode, type Locale } from "./i18n";
 import { clearSession, saveSession } from "./session";
-import type { ImportReport, Role } from "./types";
+import type { Answer, ImportReport, Role } from "./types";
 
 export type ActionState = { error?: ErrorCode; done?: boolean };
 
@@ -78,12 +78,56 @@ export async function updateTicket(_: ActionState, form: FormData): Promise<Acti
   try {
     if (intent === "triage") await api.triage(id);
     else if (intent === "draft") await api.draft(id);
-    else if (intent === "approve" || intent === "reject") await api.review(id, intent);
+    else if (intent === "solve") await api.solve(id);
   } catch (error) {
     return { error: toErrorCode(error) };
   }
   revalidatePath("/[locale]", "layout");
   return {};
+}
+
+/** Buttons under a suggested reply. All of them send the text that is in the box right now. */
+export async function reviewDraft(_: ActionState, form: FormData): Promise<ActionState> {
+  const id = toId(form, "id");
+  const intent = form.get("intent");
+  // A browser sends line breaks as \r\n. Without this, every text would look edited.
+  const body = text(form, "body").replaceAll("\r\n", "\n");
+  const original = text(form, "original").replaceAll("\r\n", "\n");
+  if (!id) return { error: "conflict" };
+  if (!body || body.length > 2000) return { error: "messageLength" };
+  try {
+    if ((intent === "save" || intent === "approve") && body !== original) await api.editDraft(id, body);
+    if (intent === "approve" || intent === "reject") await api.review(id, intent);
+  } catch (error) {
+    return { error: toErrorCode(error) };
+  }
+  revalidatePath("/[locale]", "layout");
+  return { done: intent === "save" };
+}
+
+export async function sendMessage(_: ActionState, form: FormData): Promise<ActionState> {
+  const id = toId(form, "id");
+  const body = text(form, "body");
+  if (!id || !body || body.length > 2000) return { error: "messageLength" };
+  try {
+    await api.message(id, body);
+  } catch (error) {
+    return { error: toErrorCode(error) };
+  }
+  revalidatePath("/[locale]", "layout");
+  return { done: true };
+}
+
+export type AskState = { answer?: Answer; error?: ErrorCode };
+
+export async function ask(question: string, locale: string): Promise<AskState> {
+  const cleaned = String(question).trim().slice(0, 300);
+  if (cleaned.length < 2 || !isLocale(locale)) return { error: "questionShort" };
+  try {
+    return { answer: await api.ask(cleaned, locale) };
+  } catch (error) {
+    return { error: toErrorCode(error) };
+  }
 }
 
 export async function addStaff(_: ActionState, form: FormData): Promise<ActionState> {
@@ -129,18 +173,47 @@ export async function importHomes(form: FormData): Promise<ImportState> {
   }
 }
 
-export type ReportState = { ticketId?: number; error?: ErrorCode };
+export type ReportState = { error?: ErrorCode };
 
 /** The tenant's page. In a real installation this code lives on the property company's website. */
 export async function sendReport(_: ReportState, form: FormData): Promise<ReportState> {
   if (!intake.enabled()) return { error: "offline" };
+  let token: string;
   try {
     const receipt = await intake.send({
       reference: text(form, "reference"), building: text(form, "building"), unit: text(form, "unit"),
       name: text(form, "name"), phone: text(form, "phone") || null, message: text(form, "message"),
     });
-    return { ticketId: receipt.ticket_id };
+    token = receipt.track_token;
   } catch (error) {
     return { error: toErrorCode(error, { 422: "homeNotFound", 429: "tooMany" }) };
   }
+  redirect(`/${toLocale(form)}/track/${token}`);
+}
+
+export async function writeToTeam(_: ActionState, form: FormData): Promise<ActionState> {
+  const body = text(form, "body");
+  if (!body || body.length > 2000) return { error: "messageLength" };
+  try {
+    await intake.write(text(form, "token"), body);
+  } catch (error) {
+    return { error: toErrorCode(error, { 404: "linkGone", 429: "slowDown" }) };
+  }
+  revalidatePath("/[locale]/track/[token]", "page");
+  return { done: true };
+}
+
+export type SavedStatus = { token: string; id: number; place: { name_en: string; name_ar: string }; unit: string; status: string; lastReply: number };
+
+/** News about the requests that this browser remembers. A link that no longer works is left out. */
+export async function checkRequests(tokens: string[]): Promise<SavedStatus[]> {
+  if (!intake.enabled() || !Array.isArray(tokens)) return [];
+  const found = await Promise.all(tokens.slice(0, 10).map(async (token) => {
+    const ticket = await intake.track(String(token)).catch(() => null);
+    return ticket && {
+      token, id: ticket.id, place: ticket.unit.building, unit: ticket.unit.number, status: ticket.status,
+      lastReply: ticket.messages.findLast((x) => x.author === "team")?.id ?? 0,
+    };
+  }));
+  return found.filter((x) => x !== null);
 }

@@ -66,10 +66,13 @@ jobs:
         run: |
           api=http://localhost:8000/api
           test "$(curl -s -o /dev/null -w '%{http_code}' $api/tickets)" = 401
-          curl --fail -s $api/intake/requests -H 'X-Intake-Key: local-only-intake-key' -H 'Content-Type: application/json' \
-            -d '{"reference":"ci-check-0001","building":"Dhow Tower","unit":"104","name":"Maya","message":"The AC stopped working"}'
+          link=$(curl --fail -s $api/intake/requests -H 'X-Intake-Key: local-only-intake-key' -H 'Content-Type: application/json' \
+            -d '{"reference":"ci-check-0001","building":"Dhow Tower","unit":"104","name":"Maya","message":"The AC stopped working"}' | jq -r .track_token)
           token=$(curl --fail -s $api/auth/sign-in -H 'X-API-Key: local-only-key' -H 'Content-Type: application/json' \
             -d '{"email":"agent@demo.sakandesk.test","password":"sakandesk-demo-2026"}' | jq -r .token)
           curl --fail -s "$api/tickets?q=dhow+104" -H 'X-API-Key: local-only-key' -H "Authorization: Bearer $token" | jq -e '.total == 1'
+          # The tenant's page works with its secret link, and not with a changed one.
+          curl --fail -s http://localhost:3000/en/track/$link | grep -q 'We have your request'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/en/track/${link}x)" = 404
       - if: failure()
         run: docker compose logs

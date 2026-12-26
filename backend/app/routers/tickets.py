@@ -9,11 +9,11 @@ import logging
 from typing import Annotated, Literal
 
 from anthropic import APIError
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Header, HTTPException, Query, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.db import SessionDep
+from app.db import SessionDep, SessionFactoryDep
 from app.models import (
     Action,
     Building,
@@ -24,21 +24,27 @@ from app.models import (
     TicketStatus,
     Unit,
     Urgency,
+    utc_now,
 )
 from app.schemas import (
+    Answer,
     BoardOut,
     BuildingView,
     HistoryOut,
     HomeOut,
+    MessageText,
     Page,
+    Question,
     TicketCreate,
     TicketDetailOut,
 )
-from app.security import RequestHandler
-from app.services import directory
+from app.security import RequestHandler, find_session
+from app.services import chat, directory
+from app.services.ask import ask
 from app.services.claude_client import AIResponseError, BudgetExceededError
 from app.services.drafting import create_draft
 from app.services.history import record
+from app.services.live import latest_change, live_stream
 from app.services.triage import triage_text
 
 logger = logging.getLogger(__name__)
@@ -54,10 +60,6 @@ def get_ticket_or_404(session: Session, ticket_id: int) -> Ticket:
     if ticket is None:
         raise HTTPException(404, "Ticket not found")
     return ticket
-
-
-def count(session: Session, query) -> int:
-    return session.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
 
 
 def apply_triage(session: Session, ticket: Ticket, staff: Staff | None = None) -> None:
@@ -109,7 +111,7 @@ def search_homes(
         )
         for unit in rows
     ]
-    return Page(items=items, total=count(session, query), page=page, page_size=page_size)
+    return Page(items=items, total=directory.count(session, query), page=page, page_size=page_size)
 
 
 @router.get("/buildings/{building_id}")
@@ -154,7 +156,7 @@ def board(
     )
     return BoardOut(
         items=rows.all(),
-        total=count(session, found),
+        total=directory.count(session, found),
         page=page,
         page_size=page_size,
         homes_waiting=waiting,
@@ -208,7 +210,57 @@ def draft_reply(ticket_id: int, session: SessionDep, staff: RequestHandler) -> T
     ticket = get_ticket_or_404(session, ticket_id)
     if ticket.status == TicketStatus.NEW:
         raise HTTPException(409, "Sort this ticket first")
-    if ticket.status == TicketStatus.APPROVED:
-        raise HTTPException(409, "This ticket already has an approved reply")
+    if ticket.status in (TicketStatus.APPROVED, TicketStatus.SOLVED):
+        raise HTTPException(409, "This ticket is already answered")
     create_draft(session, ticket, staff)
     return ticket
+
+
+# ---- Chat, live updates and questions ----------------------------------------------
+
+
+@router.post("/tickets/{ticket_id}/messages", status_code=201)
+def send_message(
+    ticket_id: int, body: MessageText, session: SessionDep, staff: RequestHandler
+) -> TicketDetailOut:
+    """A reply that a person wrote. It is sent at once, and replaces any unsent AI draft."""
+    ticket = get_ticket_or_404(session, ticket_id)
+    chat.put_drafts_aside(ticket)
+    chat.send_to_tenant(session, ticket, body.body, staff)
+    session.commit()
+    session.refresh(ticket)
+    return ticket
+
+
+@router.post("/tickets/{ticket_id}/solve")
+def solve_ticket(ticket_id: int, session: SessionDep, staff: RequestHandler) -> TicketDetailOut:
+    ticket = get_ticket_or_404(session, ticket_id)
+    if ticket.status != TicketStatus.APPROVED:
+        raise HTTPException(409, "Answer the tenant before marking this as solved")
+    ticket.status = TicketStatus.SOLVED
+    ticket.solved_at = utc_now()
+    record(session, Action.REQUEST_SOLVED, staff=staff, ticket=ticket)
+    session.commit()
+    return ticket
+
+
+@router.post("/ask")
+def ask_about_requests(body: Question, session: SessionDep, _staff: RequestHandler) -> Answer:
+    answer, tickets = ask(session, body)
+    return Answer(answer=answer, tickets=tickets)
+
+
+@router.get("/live")
+def live_board(
+    request: Request,
+    factory: SessionFactoryDep,
+    authorization: Annotated[str | None, Header()] = None,
+):
+    """Says "changed" whenever anything happens.
+
+    It doesn't use RequestHandler: that would hold a database connection for minutes, and count
+    an open browser tab as activity, so an idle person would never be signed out.
+    """
+    with factory() as session:
+        find_session(session, authorization)
+    return live_stream(request, factory, latest_change)

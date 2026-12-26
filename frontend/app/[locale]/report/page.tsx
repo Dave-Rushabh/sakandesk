@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { ReportForm } from "@/components/report-form";
+import { SavedRequests } from "@/components/saved-requests";
 import { LanguageSwitch } from "@/components/shell";
 import { intake } from "@/lib/api";
 import { dictionaries, isLocale } from "@/lib/i18n";
@@ -17,6 +18,7 @@ export default async function Report({ params }: PageProps<"/[locale]/report">) 
         <p className="tenant-note">{t.note}</p>
       </aside>
       <main className="centred">
+        <SavedRequests locale={locale} />
         <ReportForm buildings={await intake.buildings()} locale={locale} reference={`web-${crypto.randomUUID()}`} />
       </main>
     </div>

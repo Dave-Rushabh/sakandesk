@@ -3,7 +3,7 @@
 export type Language = "en" | "ar";
 export type Urgency = "emergency" | "high" | "normal" | "low";
 export type Category = "cooling" | "plumbing" | "electrical" | "appliance" | "access" | "pest" | "other";
-export type Status = "new" | "triaged" | "awaiting_approval" | "approved";
+export type Status = "new" | "triaged" | "awaiting_approval" | "approved" | "solved";
 export type Step = "get_tenant_and_lease" | "find_free_slots" | "propose_visit" | "submit_reply";
 
 export type Role = "agent" | "manager" | "admin";
@@ -11,13 +11,13 @@ export type Permission =
   | "handle_requests" | "review_replies" | "see_history" | "see_costs" | "import_data" | "manage_staff";
 export type Action =
   | "signed_in" | "sign_in_failed" | "signed_out" | "password_changed" | "request_received" | "request_sorted"
-  | "draft_written" | "draft_approved" | "draft_rejected" | "data_imported" | "staff_added" | "staff_changed"
+  | "draft_written" | "draft_edited" | "message_sent" | "message_received" | "request_solved" | "draft_approved" | "draft_rejected" | "data_imported" | "staff_added" | "staff_changed"
   | "password_reset";
 
 export interface StaffMember {
   id: number; email: string; name: string; role: Role; is_active: boolean; must_change_password: boolean;
 }
-export interface Me extends StaffMember { permissions: Permission[]; demo_mode: boolean }
+export interface Me extends StaffMember { permissions: Permission[]; new_messages: number; demo_mode: boolean }
 export interface DemoAccount { email: string; name: string; role: Role; password: string }
 
 export interface BuildingName { name_en: string; name_ar: string }
@@ -43,6 +43,7 @@ export interface Ticket {
   needs_human: boolean;
   source: "staff" | "website";
   contact_name: string | null;
+  has_new_message: boolean;
   created_at: string;
   tenant: { id: number; name: string; preferred_language: Language };
   unit: Unit;
@@ -62,17 +63,32 @@ export interface ImportReport {
   updated_leases: number; problem_count: number; problems: { row: number; column: string | null; problem: string }[];
 }
 
+export interface Slot { id: number; technician: string; category: Category; starts_at: string }
+export interface ChatMessage { id: number; author: "tenant" | "team"; body: string; created_at: string }
+
 export interface Draft {
   id: number;
   body_en: string;
   body_ar: string;
   status: "pending" | "approved" | "rejected";
   steps: Step[];
-  proposed_slot: { id: number; technician: string; category: Category; starts_at: string } | null;
+  edited: boolean;
+  proposed_slot: Slot | null;
   created_at: string;
 }
 
-export interface TicketDetail extends Ticket { drafts: Draft[]; contact_phone: string | null }
+export interface TicketDetail extends Ticket {
+  drafts: Draft[]; contact_phone: string | null; reporter_is_on_lease: boolean; reply_language: Language;
+  booked_visit: Slot | null; messages: (ChatMessage & { staff_name: string | null })[];
+}
+
+/** What the tenant's own page gets. It has no internal information. */
+export interface TrackedTicket {
+  id: number; text: string; status: Status; category: Category | null; urgency: Urgency | null; created_at: string;
+  unit: Unit; booked_visit: { technician: string; starts_at: string } | null; messages: ChatMessage[];
+}
+
+export interface Answer { answer: string; tickets: Ticket[] }
 
 export interface CostReport {
   daily_budget_usd: number;

@@ -136,7 +136,11 @@ def test_history_says_who_did_it(sign_in):
     draft_id = manager.get("/api/tickets/1").json()["drafts"][-1]["id"]
     manager.post(f"/api/drafts/{draft_id}/approve")
     events = [(x["action"], x["actor"]) for x in manager.get("/api/tickets/1/history").json()]
-    assert events[-2:] == [("draft_written", "Aisha Rahman"), ("draft_approved", "Marcus Reid")]
+    assert events[-3:] == [
+        ("draft_written", "Aisha Rahman"),
+        ("draft_approved", "Marcus Reid"),
+        ("message_sent", "Marcus Reid"),
+    ]
 
 
 def test_failed_approval_leaves_no_history(sign_in, session):

@@ -33,6 +33,7 @@ def run_agent(session: Session, ticket: Ticket, toolbox: Toolbox) -> None:
         "category": ticket.category,
         "urgency": ticket.urgency,
         "needs_human": ticket.needs_human,
+        "conversation": [{"from": x.author, "text": x.body} for x in ticket.messages[-20:]],
     }
     messages = [{"role": "user", "content": json.dumps(details, ensure_ascii=False)}]
 

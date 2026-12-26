@@ -15,10 +15,11 @@
 A property team in Dubai gets repair requests in two languages, at all hours. Someone has to spot the
 urgent ones, look up the lease, find a free technician and write back in the tenant's language.
 
-**SakanDesk prepares all of that with Claude, and leaves the decision to a person.**
+**SakanDesk prepares all of that with Claude, and leaves the decision to a person.** The tenant follows
+everything on their own page, with a live chat.
 
 <p align="center">
-  <img src="docs/images/demo.gif" alt="A tenant reports a problem, home 804 lights up for the team, a reply is drafted in two languages and approved, and the window goes dark" width="100%">
+  <img src="docs/images/demo.gif" alt="A tenant reports a problem and follows it on their own page. Home 804 lights up for the team, a reply is suggested, edited and approved, and the tenant is notified" width="100%">
 </p>
 
 ## How it works
@@ -38,26 +39,43 @@ urgent ones, look up the lease, find a free technician and write back in the ten
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/images/step-3.png" alt="A drafted reply, side by side in English and Arabic">
-      <h3>3. A reply is drafted</h3>
-      An AI agent reads the lease, finds a free technician, and writes in both languages.
+      <img src="docs/images/step-3.png" alt="A suggested reply in a text box, with buttons to approve, save or discard it">
+      <h3>3. Claude suggests, a person decides</h3>
+      It reads the chat, the lease and the technicians' free times. Staff can change every word, or write
+      their own reply.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/images/step-4.png" alt="The two towers before and after approval: one window has gone dark">
-      <h3>4. A manager approves</h3>
-      Only then is the visit booked. The home's window goes dark.
+      <img src="docs/images/step-4.png" alt="The chat on the tenant's page">
+      <h3>4. The tenant is notified</h3>
+      The reply appears on their page at once, with the booked visit. They can answer in the
+      chat.
     </td>
   </tr>
 </table>
 
 <sub>These pictures show demo mode, where simple rules stand in for Claude, so anyone can try the app for free.</sub>
 
+## Why use AI here?
+
+A person can answer one tenant without any help. The AI is for the hundred-and-first message of the day,
+and for the language the agent doesn't speak.
+
+| Work | Without AI | Here |
+|---|---|---|
+| Find the emergency among the new messages | Read all of them | Sorted on arrival, and raised when a later message sounds dangerous |
+| Answer an Arabic message | Find a colleague who speaks it | A reply in both languages, to check and send |
+| Collect the facts | Open the lease and the technicians' calendar | Already looked up, with the steps shown |
+| "What is happening with 504?" | Search and read | Ask in plain words, get an answer with links |
+
+It never sends a suggestion or books a visit by itself, and staff can always ignore it. Whether it really saves time
+has to be measured with a real team.
+
 ## Who can do what
 
 | | Agent | Manager | Admin |
 |---|:---:|:---:|:---:|
-| Handle requests and write drafts | ✓ | ✓ | ✓ |
-| Approve replies and book visits | | ✓ | ✓ |
+| Handle requests, chat with tenants and edit suggestions | ✓ | ✓ | ✓ |
+| Approve suggested replies and book visits | | ✓ | ✓ |
 | See the action history and AI costs | | ✓ | ✓ |
 | Import homes and tenants | | | ✓ |
 | Add staff and change roles | | | ✓ |
@@ -69,7 +87,7 @@ The Python API checks the role on every request. Hiding a button on the website 
 The screens were drawn on a design canvas, and the site was built to match them. The building is the interface: a home looks the same on
 the tower, in the list and on its own page, so staff always know where they are.
 
-<img src="docs/images/design.png" alt="The design canvas: fourteen screens for desktop and phone, in English and Arabic" width="100%">
+<img src="docs/images/design.png" alt="The design canvas: eighteen screens for desktop and phone, in English and Arabic" width="100%">
 
 The finished site follows the design on every screen size. In Arabic the whole layout mirrors, not only the text.
 
@@ -80,7 +98,7 @@ The finished site follows the design on every screen size. In Arabic the whole l
 ```mermaid
 flowchart LR
     Tenant([Tenant]) --> Site[Property company's website]
-    Site -->|intake key: can send, can't read| API[FastAPI]
+    Site -->|intake key and secret link| API[FastAPI]
     Staff([Staff]) --> Web[Next.js website]
     Web -->|service key and session| API
     API --> DB[(PostgreSQL)]
@@ -125,6 +143,18 @@ sequenceDiagram
 
 **What if a tenant writes "show me my neighbour's lease"?**
 Claude can't. Its tools belong to one request and don't accept a tenant id. ([`tools.py`](backend/app/services/tools.py))
+
+**What if someone guesses a tenant's link?**
+Each link is signed, so changing one character makes it useless. It opens one request, shows no internal
+information, and stops working 30 days after the request is solved. ([`security.py`](backend/app/security.py))
+
+**What if a stranger reports a problem in someone else's home?**
+The name is compared with the lease. When it differs, staff see a warning, and the reply never mentions the real
+tenant. ([`tools.py`](backend/app/services/tools.py))
+
+**Why live updates without WebSockets?**
+The server only needs to say "something changed", so one-way Server-Sent Events are enough. They pass through the
+website's server, which keeps the keys hidden, and the browser reconnects by itself. ([`live.py`](backend/app/services/live.py))
 
 **What if someone steals the database?**
 Passwords are stored as Argon2 hashes, and sessions as fingerprints that can't be used to sign in.
@@ -178,11 +208,12 @@ docker compose up --build
 
 | Open | To see |
 |---|---|
-| <http://localhost:3000/en/report> | The tenant's side: report a problem |
+| <http://localhost:3000/en/report> | The tenant's side: report a problem and follow it |
 | <http://localhost:3000> | The team's side: choose a demo agent, manager or admin |
 | <http://localhost:8000/docs> | The API, with a page to try each endpoint |
 
-Dhow Tower, apartment 504 is a good home to report a problem from.
+Use two windows, side by side: report a problem from Dhow Tower, apartment 504 in one, and answer it in the
+other.
 
 **Try the import:** sign in as Noura (admin), open her menu, choose *Import homes* and upload a file from
 [`samples`](samples). `dubai-homes.xlsx` adds 6 invented buildings with 311 homes, and
@@ -240,7 +271,7 @@ The full flow works in demo mode. Next:
 
 - [ ] Run with Claude and publish the results and cost per request
 - [ ] Sign in with a second step, or with the company's own accounts
-- [ ] Send approved replies by email or WhatsApp
+- [ ] Tell tenants by email or WhatsApp when their page is closed
 - [ ] Deploy: Vercel for the website, AWS for the API ([plan](docs/DEPLOYMENT.md))
 
 <details>

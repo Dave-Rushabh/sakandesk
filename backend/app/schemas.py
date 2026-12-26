@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.models import (
     Action,
+    Author,
     Category,
     Language,
     ReviewStatus,
@@ -85,6 +86,7 @@ class DraftOut(FromDatabase):
     body_ar: str
     status: ReviewStatus
     steps: list[str]
+    edited: bool
     proposed_slot: SlotOut | None
     created_at: datetime
 
@@ -101,6 +103,7 @@ class TicketOut(FromDatabase):
     needs_human: bool
     source: TicketSource
     contact_name: str | None
+    has_new_message: bool
     created_at: datetime
     tenant: TenantOut
     unit: UnitOut
@@ -116,7 +119,19 @@ class HistoryOut(FromDatabase):
     details: dict
 
 
+class MessageOut(FromDatabase):
+    id: int
+    author: Author
+    staff_name: str | None
+    body: str
+    created_at: datetime
+
+
 class TicketDetailOut(TicketOut):
+    reporter_is_on_lease: bool
+    reply_language: Language
+    booked_visit: SlotOut | None
+    messages: list[MessageOut]
     contact_phone: str | None
     external_reference: str | None
     drafts: list[DraftOut]
@@ -222,6 +237,7 @@ class StaffOut(FromDatabase):
 
 class MeOut(StaffOut):
     permissions: list[str]
+    new_messages: int
     demo_mode: bool
 
 
@@ -273,6 +289,7 @@ class IntakeReceipt(BaseModel):
 
     reference: str
     ticket_id: int
+    track_token: str = Field(description="The secret part of the tenant's link.")
 
 
 class BuildingName(FromDatabase):
@@ -298,3 +315,55 @@ class ImportReport(BaseModel):
     updated_leases: int = 0
     problem_count: int = 0
     problems: list[ImportProblem] = []
+
+
+# ---- Chat --------------------------------------------------------------------------
+
+
+class MessageText(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    body: str = Field(min_length=1, max_length=2000)
+
+
+class TrackedMessage(FromDatabase):
+    """What the tenant sees of a message: from the team, but not which person."""
+
+    id: int
+    author: Author
+    body: str
+    created_at: datetime
+
+
+class TrackedVisit(FromDatabase):
+    technician: str
+    starts_at: datetime
+
+
+class TrackedTicket(FromDatabase):
+    """What the tenant sees of a request. No summary, no draft and no lease details."""
+
+    id: int
+    text: str
+    status: TicketStatus
+    category: Category | None
+    urgency: Urgency | None
+    created_at: datetime
+    unit: UnitOut
+    booked_visit: TrackedVisit | None
+    messages: list[TrackedMessage]
+
+
+# ---- Questions about requests ------------------------------------------------------
+
+
+class Question(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    question: str = Field(min_length=2, max_length=300)
+    language: Language
+
+
+class Answer(BaseModel):
+    answer: str
+    tickets: list[TicketOut]

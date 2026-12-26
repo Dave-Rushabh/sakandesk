@@ -12,6 +12,7 @@ permissions:
 jobs:
   start:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: devcontainers/ci@v0.3
@@ -20,7 +21,10 @@ jobs:
           runCmd: |
             set -e
             python --version && node --version && docker --version
-            (bash .devcontainer/start.sh > /tmp/start.log 2>&1 &)
+            nohup setsid bash .devcontainer/start.sh > /tmp/start.log 2>&1 < /dev/null &
             curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3000/en/sign-in | grep -q 'Sign in' || { cat /tmp/start.log; exit 1; }
             curl --fail --silent http://localhost:3000/en/report | grep -q 'Dhow Tower'
-            cd backend && python -m evals.run_evals
+            (cd backend && python -m evals.run_evals)
+            # The app keeps running until it is stopped, and this step would wait for it forever.
+            pkill -f uvicorn || true
+            pkill -f next || true

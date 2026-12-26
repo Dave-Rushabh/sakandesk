@@ -1,27 +1,19 @@
 "use client";
 import { useActionState } from "react";
 import { sendReport } from "@/lib/actions";
-import { dictionaries, fill, nameOf, type Locale } from "@/lib/i18n";
+import { dictionaries, nameOf, type Locale } from "@/lib/i18n";
 import type { BuildingName } from "@/lib/types";
 
 export function ReportForm({ buildings, locale, reference }: { buildings: BuildingName[]; locale: Locale; reference: string }) {
   const { report: t, errors } = dictionaries[locale];
   const [state, action, pending] = useActionState(sendReport, {});
-  if (state.ticketId) {
-    return (
-      <div role="status">
-        <h1>{t.done}</h1>
-        <p>{fill(t.doneText, { n: state.ticketId })}</p>
-        <a className="button" href={`/${locale}/report`}>{t.again}</a>
-      </div>
-    );
-  }
   return (
     <>
       <h1>{t.title}</h1>
       <p className="danger">{t.danger}</p>
       <form className="fields" action={action} onReset={(event) => event.preventDefault()}>
         {/* Sending the same form twice, for example on a bad connection, creates one request. */}
+        <input type="hidden" name="locale" value={locale} />
         <input type="hidden" name="reference" value={reference} />
         <label htmlFor="building">{t.building}</label>
         <select id="building" name="building" required>

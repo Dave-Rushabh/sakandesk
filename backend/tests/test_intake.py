@@ -34,7 +34,9 @@ def test_sending_twice_creates_one_ticket(visitor, session):
 
 
 def test_the_answer_never_says_who_lives_there(visitor):
-    assert set(send(visitor).json()) == {"reference", "ticket_id"}
+    answer = send(visitor)
+    assert set(answer.json()) == {"reference", "ticket_id", "track_token"}
+    assert "سالم" not in answer.text
 
 
 @pytest.mark.parametrize("home", [{"unit": "202"}, {"unit": "9999"}, {"building": "Nowhere"}])

@@ -6,10 +6,10 @@ from sqlalchemy.orm import selectinload
 
 from app.db import SessionDep
 from app.models import Action, HistoryEvent, Ticket
-from app.routers.tickets import PageNumber, PageSize, SearchText, count
+from app.routers.tickets import PageNumber, PageSize, SearchText
 from app.schemas import HistoryOut, Page
 from app.security import HistoryReader
-from app.services.directory import matches
+from app.services.directory import count, matches
 
 router = APIRouter(prefix="/api/history", tags=["history"])
 

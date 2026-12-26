@@ -2,29 +2,74 @@
 
     POST /api/intake/requests     header: X-Intake-Key
 
-This key opens nothing else. If it leaks, someone can send requests, but can't read any.
+The answer contains the secret part of the tenant's own link. With it, and only with it, the
+website can show that one request and its chat. If the key leaks, someone can send requests, but
+can't read any without also having its link.
 """
 
 from datetime import timedelta
+from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Request
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import SessionDep, SessionFactoryDep
-from app.models import Action, Building, Lease, Ticket, TicketSource, Unit, utc_now
+from app.models import (
+    Action,
+    Author,
+    Building,
+    Lease,
+    Message,
+    Ticket,
+    TicketSource,
+    Unit,
+    utc_now,
+)
 from app.routers.tickets import triage_or_leave_new
-from app.schemas import BuildingName, IntakeReceipt, IntakeRequest
-from app.security import require_intake_key
+from app.schemas import (
+    BuildingName,
+    IntakeReceipt,
+    IntakeRequest,
+    MessageText,
+    TrackedTicket,
+)
+from app.security import require_intake_key, ticket_id_from_token, track_token
+from app.services import chat
 from app.services.directory import current_lease
 from app.services.history import record
+from app.services.live import latest_change, live_stream
 
 router = APIRouter(
     prefix="/api/intake", tags=["website requests"], dependencies=[Depends(require_intake_key)]
 )
 
 MAX_PER_HOME_PER_DAY = 5  # Stops one person from filling the board or using up the AI budget.
+
+
+MAX_MESSAGES_PER_HOUR = 20
+LINK_WORKS_AFTER_SOLVED = timedelta(days=30)
+Token = Annotated[str, Path(max_length=80)]
+
+
+def receipt_for(reference: str, ticket_id: int) -> IntakeReceipt:
+    return IntakeReceipt(
+        reference=reference, ticket_id=ticket_id, track_token=track_token(ticket_id)
+    )
+
+
+def tracked_ticket(session: Session, token: str) -> Ticket:
+    """Every reason for "no" gives the same answer, so guessing links teaches nothing."""
+    ticket_id = ticket_id_from_token(token)
+    ticket = session.get(Ticket, ticket_id) if ticket_id else None
+    if (
+        ticket is None
+        or ticket.source != TicketSource.WEBSITE
+        or (ticket.solved_at and utc_now() - ticket.solved_at > LINK_WORKS_AFTER_SOLVED)
+    ):
+        raise HTTPException(404, "This link doesn't work")
+    return ticket
 
 
 def sort_later(factory: sessionmaker[Session], ticket_id: int) -> None:
@@ -50,7 +95,7 @@ def receive_request(
         ticket_id = session.scalar(
             select(Ticket.id).where(Ticket.external_reference == body.reference)
         )
-        return ticket_id and IntakeReceipt(reference=body.reference, ticket_id=ticket_id)
+        return ticket_id and receipt_for(body.reference, ticket_id)
 
     if receipt := already_received():  # The website tried again. Same answer, no second ticket.
         return receipt
@@ -98,4 +143,49 @@ def receive_request(
     record(session, Action.REQUEST_RECEIVED, ticket=ticket, source=ticket.source)
     session.commit()
     background.add_task(sort_later, factory, ticket.id)
-    return IntakeReceipt(reference=body.reference, ticket_id=ticket.id)
+    return receipt_for(body.reference, ticket.id)
+
+
+# ---- The tenant's own page ---------------------------------------------------------
+
+
+def check_message_later(factory: sessionmaker[Session], ticket_id: int, body: str) -> None:
+    with factory() as session:
+        chat.raise_urgency_if_needed(session, session.get(Ticket, ticket_id), body)
+
+
+@router.get("/track/{token}")
+def track_request(token: Token, session: SessionDep) -> TrackedTicket:
+    return tracked_ticket(session, token)
+
+
+@router.post("/track/{token}/messages", status_code=201)
+def write_to_team(
+    token: Token,
+    body: MessageText,
+    session: SessionDep,
+    factory: SessionFactoryDep,
+    background: BackgroundTasks,
+) -> TrackedTicket:
+    ticket = tracked_ticket(session, token)
+    last_hour = session.scalar(
+        select(func.count(Message.id)).where(
+            Message.ticket_id == ticket.id,
+            Message.author == Author.TENANT,
+            Message.created_at > utc_now() - timedelta(hours=1),
+        )
+    )
+    if last_hour >= MAX_MESSAGES_PER_HOUR:
+        raise HTTPException(429, "Too many messages. Please wait a little.")
+    chat.receive_from_tenant(session, ticket, body.body)
+    session.commit()
+    session.refresh(ticket)
+    background.add_task(check_message_later, factory, ticket.id, body.body)
+    return ticket
+
+
+@router.get("/track/{token}/live")
+def live_request(token: Token, request: Request, factory: SessionFactoryDep):
+    with factory() as session:
+        ticket_id = tracked_ticket(session, token).id
+    return live_stream(request, factory, lambda session: latest_change(session, ticket_id))

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { DemoNote } from "@/components/demo-note";
 import { address, one, pageNumber, Pager } from "@/components/pager";
+import { SearchBox } from "@/components/search-box";
 import { Nav, Night } from "@/components/shell";
 import { Towers } from "@/components/towers";
 import { api } from "@/lib/api";
@@ -22,7 +23,7 @@ function TicketRow({ ticket, locale }: { ticket: Ticket; locale: Locale }) {
           <span className="quiet">{nameOf(ticket.unit.building, locale)}{locale === "ar" ? "، " : ", "}<bdi>{ticket.tenant.name}</bdi></span>
         </span>
         <span className="ticket-side">
-          <span>{ticket.urgency ? t.urgency[ticket.urgency] : t.notSorted}</span>
+          <span>{ticket.urgency ? t.urgency[ticket.urgency] : t.notSorted}{ticket.has_new_message && <b className="badge">{t.newMessage}</b>}</span>
           <span className="quiet">{waitsForPerson ? t.needsHuman : t.status[ticket.status]}</span>
           <time className="quiet" dateTime={ticket.created_at}>{formatDate(ticket.created_at, locale)}</time>
         </span>
@@ -70,12 +71,7 @@ export default async function Board({ params, searchParams }: PageProps<"/[local
           <h1>{state ? t.board.done : t.board.title}</h1>
           <Link href={address(path, { q, state: state ? undefined : "answered" })}>{state ? t.board.title : t.board.done}</Link>
         </div>
-        <form className="search" action={path}>
-          {state && <input type="hidden" name="state" value={state} />}
-          {urgency && <input type="hidden" name="urgency" value={urgency} />}
-          <input type="search" name="q" defaultValue={q} placeholder={t.board.search} aria-label={t.board.search} maxLength={100} />
-          <button className="button">{t.search}</button>
-        </form>
+        <SearchBox locale={locale} q={q} keep={{ state, urgency }} />
         <nav className="filters" aria-label={t.board.filter}>
           {[undefined, ...urgencies].map((x) => (
             <Link key={x ?? "all"} href={address(path, { q, state, urgency: x })} aria-current={x === urgency ? "true" : undefined} scroll={false}>

@@ -9,11 +9,11 @@ import secrets
 from datetime import timedelta
 
 from fastapi import APIRouter, HTTPException, status
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 
 from app.config import get_settings
 from app.db import SessionDep
-from app.models import Action, Staff, StaffSession, utc_now
+from app.models import Action, Staff, StaffSession, Ticket, utc_now
 from app.schemas import DemoAccountOut, MeOut, PasswordChange, SignedInOut, SignIn, StaffOut
 from app.security import (
     ROLE_PERMISSIONS,
@@ -96,11 +96,14 @@ def sign_out(signed_in: CurrentSession, session: SessionDep) -> None:
 
 
 @router.get("/me")
-def me(signed_in: CurrentSession) -> MeOut:
+def me(signed_in: CurrentSession, session: SessionDep) -> MeOut:
     staff = signed_in.staff
     return MeOut(
         **StaffOut.model_validate(staff).model_dump(),
         permissions=sorted(ROLE_PERMISSIONS[staff.role]),
+        new_messages=session.scalar(
+            select(func.count(Ticket.id)).where(Ticket.has_new_message.is_(True))
+        ),
         demo_mode=get_settings().demo_mode,
     )
 

@@ -12,5 +12,5 @@ export function describe({ action, actor, details }: HistoryEvent, t: Dictionary
   if (action === "staff_changed" && "role" in details) what = fill(detail.role, values);
   if (action === "staff_changed" && "is_active" in details) what = fill(details.is_active ? detail.on : detail.off, values);
   if (action === "sign_in_failed" && details.paused) what = detail.paused;
-  return { who: actor ?? (action === "request_received" ? tenant : automatic), what };
+  return { who: actor ?? (action === "request_received" || action === "message_received" ? tenant : automatic), what };
 }

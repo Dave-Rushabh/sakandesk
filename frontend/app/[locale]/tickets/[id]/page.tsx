@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Chat } from "@/components/chat";
 import { DemoNote } from "@/components/demo-note";
+import { DraftEditor } from "@/components/draft-editor";
 import { Form } from "@/components/form";
 import { describe } from "@/components/history-text";
 import { Nav, Night } from "@/components/shell";
 
 import { Towers } from "@/components/towers";
-import { updateTicket } from "@/lib/actions";
+import { sendMessage, updateTicket } from "@/lib/actions";
 import { api, ApiError } from "@/lib/api";
 import { signedIn } from "@/lib/guard";
 import { dateParts, formatDate, nameOf } from "@/lib/i18n";
@@ -37,15 +39,23 @@ export default async function TicketPage({ params }: PageProps<"/[locale]/ticket
       <input type="hidden" name="intent" value={intent} />
     </Form>
   );
-  const draft = ticket.drafts.findLast((x) => x.status !== "rejected");
-  const visit = draft?.proposed_slot;
+  const draft = ticket.status === "awaiting_approval" ? ticket.drafts.findLast((x) => x.status === "pending") : undefined;
+  const visit = draft?.proposed_slot ?? ticket.booked_visit;
   const day = visit && dateParts(visit.starts_at, locale);
+  const person = ticket.contact_name ?? ticket.tenant.name;
+  const bubbles = [
+    { id: "first", mine: false, who: person, body: ticket.text, at: ticket.created_at },
+    ...ticket.messages.map((x) => ({ id: x.id, mine: x.author === "team", who: x.author === "team" ? (x.staff_name ?? "") : person, body: x.body, at: x.created_at })),
+  ];
   const comma = locale === "ar" ? "، " : ", ";
   const colour = windowColour(ticket);
   const urgency = ticket.urgency ? t.urgency[ticket.urgency] : t.notSorted;
-  // Show the tenant's own language first: that is the version they will receive.
-  const languages = ticket.tenant.preferred_language === "ar" ? (["ar", "en"] as const) : (["en", "ar"] as const);
-
+  const composer = (
+    <Form action={sendMessage} locale={locale} submit={t.ticket.send} busy={t.ticket.sending} className="composer">
+      <input type="hidden" name="id" value={ticket.id} />
+      <textarea name="body" rows={3} required maxLength={2000} dir="auto" placeholder={t.ticket.more} aria-label={t.ticket.more} />
+    </Form>
+  );
   return (
     <div className="shell narrow-shell">
       <Night locale={locale} narrow>
@@ -69,10 +79,10 @@ export default async function TicketPage({ params }: PageProps<"/[locale]/ticket
         <Link className="back" href={`/${locale}`}>{t.ticket.back}</Link>
         <p className="tags">
           <span className="tag wide-only" data-urgency={colour}>{urgency}</span>
-          {ticket.needs_human && ticket.status !== "approved" && <strong className="attention">{t.needsHuman}</strong>}
+          {ticket.has_new_message && <strong className="badge">{t.newMessage}</strong>}
+          {ticket.needs_human && colour !== "done" && <strong className="attention">{t.needsHuman}</strong>}
         </p>
         <h1 dir="auto">{summary ?? t.notSorted}</h1>
-        <blockquote dir="auto">{ticket.text}</blockquote>
         <dl className="facts">
           <div><dt>{t.ticket.tenant}</dt><dd><bdi>{ticket.tenant.name}</bdi></dd></div>
           {ticket.contact_name && <div><dt>{t.ticket.contact}</dt><dd><bdi>{ticket.contact_name}</bdi></dd></div>}
@@ -83,59 +93,53 @@ export default async function TicketPage({ params }: PageProps<"/[locale]/ticket
           <div><dt>{t.ticket.status}</dt><dd>{t.status[ticket.status]}</dd></div>
         </dl>
 
-        <h2>{draft?.status === "pending" ? t.ticket.drafted : t.ticket.reply}</h2>
+        {!ticket.reporter_is_on_lease && <p className="warning">{t.ticket.notOnLease}</p>}
+        <h2>{t.ticket.chat}</h2>
+        <Chat bubbles={bubbles} locale={locale} label={t.ticket.chat} />
+        {ticket.source === "staff" && <p className="demo-note">{t.ticket.offline}</p>}
+        {ticket.status === "solved" && <p className="approved">{t.ticket.solvedNote}</p>}
+
+        {visit && day && (
+          <div className="visit">
+            <time className="calendar" dateTime={visit.starts_at}>
+              <span>{day.weekday}</span><b>{day.day}</b><span>{day.month}</span>
+            </time>
+            <p>
+              <span className="quiet">{draft?.proposed_slot ? t.ticket.visit : t.ticket.visitBooked}</span>
+              <strong><bdi>{day.time}</bdi>{comma}<bdi>{visit.technician}</bdi></strong>
+              <span className="quiet">{t.category[visit.category]}</span>
+            </p>
+          </div>
+        )}
+
         {ticket.status === "new" && (
           action(ticket.id, "triage", t.ticket.sort, t.ticket.sorting, true)
         )}
         {ticket.status === "triaged" && (
-          <>
+          <section className="suggest">
             <p>{t.ticket.noReply}</p>
             {action(ticket.id, "draft", t.ticket.write, t.ticket.writing, true)}
-          </>
+          </section>
         )}
-        {draft && (
-          <>
-            {draft.status === "approved" && <p className="approved">{t.ticket.approvedNote}</p>}
-            <div className="letters">
-              {languages.map((language) => (
-                <section className="letter" key={language} lang={language} dir={language === "ar" ? "rtl" : "ltr"}>
-                  <h3>{language === "ar" ? "العربية" : "English"}</h3>
-                  <p>{language === "ar" ? draft.body_ar : draft.body_en}</p>
-                </section>
-              ))}
-            </div>
+        {draft ? (
+          <section className="suggest">
+            <h2 id="draft-title">{t.ticket.suggested}</h2>
+            {!mayReview && <p className="demo-note">{t.ticket.waitingForManager}</p>}
+            {/* The key starts a fresh box for a new suggestion, and after a saved change. */}
+            <DraftEditor key={`${draft.id}-${draft.body_en}-${draft.body_ar}`} draft={draft} language={ticket.reply_language} locale={locale} mayReview={mayReview} />
             <details>
               <summary>{t.ticket.basedOn}</summary>
               <ol>{draft.steps.map((step, index) => <li key={index}>{t.steps[step]}</li>)}</ol>
+              {action(ticket.id, "draft", t.ticket.rewrite, t.ticket.writing)}
             </details>
-            {draft.status === "pending" && !mayReview && <p className="demo-note">{t.ticket.waitingForManager}</p>}
-            <div className="decision">
-              {visit && day && (
-                <div className="visit">
-                  <time className="calendar" dateTime={visit.starts_at}>
-                    <span>{day.weekday}</span><b>{day.day}</b><span>{day.month}</span>
-                  </time>
-                  <p>
-                    <span className="quiet">{draft.status === "approved" ? t.ticket.visitBooked : t.ticket.visit}</span>
-                    <strong><bdi>{day.time}</bdi>{comma}<bdi>{visit.technician}</bdi></strong>
-                    <span className="quiet">{t.category[visit.category]}</span>
-                  </p>
-                </div>
-              )}
-              {draft.status === "pending" && (
-                <div className="actions">
-                  {mayReview && action(draft.id, "reject", t.ticket.reject, t.ticket.rejecting)}
-                  {action(ticket.id, "draft", t.ticket.rewrite, t.ticket.writing)}
-                  {mayReview && (
-                    <div className="approve">
-                      {action(draft.id, "approve", visit ? t.ticket.approveVisit : t.ticket.approve, t.ticket.approving, true)}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </>
-        )}
+            <details>
+              <summary>{t.ticket.own}</summary>
+              <p className="quiet">{t.ticket.ownHelp}</p>
+              {composer}
+            </details>
+          </section>
+        ) : composer}
+        {ticket.status === "approved" && action(ticket.id, "solve", t.ticket.solve, t.ticket.solving)}
 
         <details className="trail">
           <summary>{t.ticket.history}</summary>

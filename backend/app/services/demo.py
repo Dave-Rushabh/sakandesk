@@ -83,7 +83,19 @@ def triage(text: str) -> TriageResult:
 def write_reply(ticket: Ticket, toolbox: Toolbox) -> None:
     """Use the same tools as Claude, then fill in a fixed template."""
     tenant = toolbox.run("get_tenant_and_lease", {})
-    name = tenant["tenant_name"].split()[0]
+    name = tenant["name"].split()[0]
+    if tenant["booked_visit"]:
+        when = toolbox.ticket.booked_visit.starts_at
+        toolbox.run(
+            "submit_reply",
+            {
+                "body_en": f"Hello {name}, thank you for your message. Your visit is still booked "
+                f"for {tenant['booked_visit']}.\n\nSakanDesk team",
+                "body_ar": f"مرحباً {name}، شكراً لرسالتك. موعد الزيارة ما زال محجوزاً يوم "
+                f"{arabic_time(when)}.\n\nفريق سكن ديسك",
+            },
+        )
+        return
     slots = toolbox.run("find_free_slots", {"category": ticket.category})
     label_en, label_ar = LABELS[ticket.category]
     if slots:

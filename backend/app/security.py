@@ -3,11 +3,14 @@
 Node equivalent: Express middlewares that run before the route.
 
 1. `require_service_key` identifies our own website.
-2. `require_intake_key` identifies the property company's website, which can only send requests.
+2. `require_intake_key` identifies the property company's website. It can send requests, and
+   read one request only together with that request's secret link.
 3. `require(permission)` identifies the signed-in person and checks their role.
 """
 
+import base64
 import hashlib
+import hmac
 import secrets
 from datetime import timedelta
 from enum import StrEnum
@@ -16,6 +19,7 @@ from typing import Annotated
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from fastapi import Depends, Header, HTTPException, status
+from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import SessionDep
@@ -43,6 +47,28 @@ def require_intake_key(x_intake_key: Annotated[str | None, Header()] = None) -> 
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Website requests are switched off")
     if not key_matches(x_intake_key, expected):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Missing or wrong X-Intake-Key header")
+
+
+# ---- The tenant's secret link ------------------------------------------------------
+
+
+def track_token(ticket_id: int) -> str:
+    """Make the secret part of a tenant's link, for example "8-Zq3...".
+
+    It is signed with our key, not stored. A stolen database therefore contains no links, and
+    nobody can guess the link of ticket 9 from the link of ticket 8.
+    """
+    key = get_settings().intake_api_key.get_secret_value().encode()
+    signature = hmac.new(key, f"track:{ticket_id}".encode(), hashlib.sha256).digest()
+    return f"{ticket_id}-{base64.urlsafe_b64encode(signature).decode().rstrip('=')}"
+
+
+def ticket_id_from_token(token: str) -> int | None:
+    number = token.partition("-")[0]
+    if not (number.isascii() and number.isdigit() and len(number) < 10):
+        return None
+    ticket_id = int(number)
+    return ticket_id if key_matches(token, track_token(ticket_id)) else None
 
 
 # ---- Passwords ---------------------------------------------------------------------
@@ -88,9 +114,7 @@ def fingerprint(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def current_session(
-    session: SessionDep, authorization: Annotated[str | None, Header()] = None
-) -> StaffSession:
+def find_session(session: Session, authorization: str | None) -> StaffSession:
     """Find the signed-in person from the Authorization header, or answer 401."""
     scheme, _, token = (authorization or "").partition(" ")
     found = session.get(StaffSession, fingerprint(token)) if scheme == "Bearer" else None
@@ -102,8 +126,15 @@ def current_session(
         or now - found.last_used_at > IDLE_LIMIT
     ):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Please sign in")
-    if now - found.last_used_at > timedelta(minutes=5):  # Saves a write on every request.
-        found.last_used_at = now
+    return found
+
+
+def current_session(
+    session: SessionDep, authorization: Annotated[str | None, Header()] = None
+) -> StaffSession:
+    found = find_session(session, authorization)
+    if utc_now() - found.last_used_at > timedelta(minutes=5):  # Saves a write on every request.
+        found.last_used_at = utc_now()
         session.commit()
     return found
 

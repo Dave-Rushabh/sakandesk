@@ -13,8 +13,8 @@ Course lessons are from [Claude Platform 101](https://academy.claude.com/courses
 | 3 | FastAPI, decorators, Pydantic, `Depends` | `backend/app/main.py`, `schemas.py`, `routers/tickets.py` | | Add a `category` filter to `GET /api/tickets` |
 | 4 | Dockerfile, images, containers, Compose, volumes, database tables and migrations | `backend/Dockerfile`, `frontend/Dockerfile`, `compose.yaml`, `backend/app/models.py`, `db.py`, `migrations/` | | Add a phone number to tenants, with an Alembic migration |
 | 5 | First Claude call, structured output, `try/except` | `backend/app/services/triage.py`, `claude_client.py` | Your first API call; Choosing the right model | Compare two models with the evals |
-| 6 | Classes, `**kwargs`, loops: the agent | `backend/app/services/tools.py`, `drafting.py` | The agent loop; What is tool use?; What is thinking? | Add a tool that lists a home's past requests |
-| 7 | `async`/`await`, generators, streaming | `backend/app/routers/tickets.py` | Context management | Stream the draft to the page as it is written |
+| 6 | Classes, `**kwargs`, loops: the agent | `backend/app/services/tools.py`, `drafting.py` | The agent loop; What is tool use?; What is thinking? | Add a tool that lists a home's past requests, then read `ask.py`, the second agent |
+| 7 | `async`/`await`, generators, streaming | `backend/app/services/live.py`, `frontend/components/live.tsx` | Context management | Show "The team is typing" on the tenant's page |
 | 8 | pytest, fixtures, fake clients, evals | `backend/tests/`, `backend/evals/` | | Grow `cases.json` from 14 to 30 cases |
 | 9 | Skills, MCP, built-in tools, managed agents | New code | Built-in tools; Skills; MCP; both managed agent lessons; Building with Claude Code | Build a weekly report |
 | 10 | Passwords, sessions, roles | `backend/app/security.py`, `routers/auth.py`, `tests/test_security.py` | | Add a read-only "viewer" role, with tests |
