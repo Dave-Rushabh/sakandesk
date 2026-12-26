@@ -8,7 +8,7 @@ JWT can't do on its own.
 import secrets
 from datetime import timedelta
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import delete, func, select, update
 
 from app.config import get_settings
@@ -23,6 +23,7 @@ from app.security import (
     fingerprint,
     hasher,
     password_matches,
+    refuse_in_public_demo,
 )
 from app.seed import DEMO_PASSWORD, DEMO_STAFF
 from app.services.history import record
@@ -57,6 +58,8 @@ def sign_in(body: SignIn, session: SessionDep) -> SignedInOut:
     if staff is None or not staff.is_active or (staff.locked_until and staff.locked_until > now):
         raise refused
     if not correct:
+        if get_settings().public_demo:  # Or one visitor could lock everyone else out.
+            raise refused
         # The database adds the 1 itself, so many tries at the same moment are all counted.
         failed = session.scalar(
             update(Staff)
@@ -108,7 +111,7 @@ def me(signed_in: CurrentSession, session: SessionDep) -> MeOut:
     )
 
 
-@router.post("/password", status_code=204)
+@router.post("/password", status_code=204, dependencies=[Depends(refuse_in_public_demo)])
 def change_password(body: PasswordChange, signed_in: CurrentSession, session: SessionDep) -> None:
     staff = signed_in.staff
     if not password_matches(body.current_password, staff.password_hash):

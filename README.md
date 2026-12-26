@@ -272,7 +272,7 @@ The full flow works in demo mode. Next:
 - [ ] Run with Claude and publish the results and cost per request
 - [ ] Sign in with a second step, or with the company's own accounts
 - [ ] Tell tenants by email or WhatsApp when their page is closed
-- [ ] Deploy: Vercel for the website, AWS for the API ([plan](docs/DEPLOYMENT.md))
+- [ ] Put the public demo online. The Vercel setup is ready ([guide](docs/DEPLOYMENT.md))
 
 <details>
 <summary><b>Folder guide</b></summary>
@@ -287,6 +287,7 @@ The full flow works in demo mode. Next:
 | `backend/tests`, `backend/evals` | Tests and answer quality checks |
 | `frontend/app`, `frontend/components` | Pages and components |
 | `frontend/lib/i18n.ts` | All text, in both languages |
+| `vercel.json` | How Vercel runs the website and the private API together |
 | `samples` | Invented Excel files for trying the import |
 | `docs/learning` | Notes on Python for JavaScript developers |
 </details>

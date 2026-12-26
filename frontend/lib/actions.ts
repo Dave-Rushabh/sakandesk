@@ -12,7 +12,7 @@ import type { Answer, ImportReport, Role } from "./types";
 export type ActionState = { error?: ErrorCode; done?: boolean };
 
 const byStatus: Record<number, ErrorCode> = {
-  401: "signedOut", 403: "forbidden", 404: "invalid", 409: "conflict", 422: "invalid", 429: "budget", 502: "ai",
+  401: "signedOut", 403: "forbidden", 404: "invalid", 409: "conflict", 422: "invalid", 423: "demoOff", 429: "budget", 502: "ai",
 };
 const toErrorCode = (error: unknown, special: Record<number, ErrorCode> = {}): ErrorCode =>
   error instanceof ApiError ? (special[error.status] ?? byStatus[error.status] ?? "offline") : "offline";

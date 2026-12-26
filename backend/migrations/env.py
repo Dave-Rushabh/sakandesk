@@ -13,7 +13,7 @@ def render_item(kind, item, _autogen_context):
     return False
 
 
-with engine.connect() as connection:
+def run(connection):
     context.configure(
         connection=connection,
         target_metadata=Base.metadata,
@@ -22,3 +22,11 @@ with engine.connect() as connection:
     )
     with context.begin_transaction():
         context.run_migrations()
+
+
+# When the app starts it hands us its own connection. From the command line we open one.
+if given := context.config.attributes.get("connection"):
+    run(given)
+else:
+    with engine.connect() as connection:
+        run(connection)

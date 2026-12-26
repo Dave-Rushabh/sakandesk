@@ -84,6 +84,12 @@ def password_matches(password: str, password_hash: str) -> bool:
         return False
 
 
+def refuse_in_public_demo() -> None:
+    """Everyone shares the same accounts in the public demo, so nobody may change them."""
+    if get_settings().public_demo:
+        raise HTTPException(status.HTTP_423_LOCKED, "Switched off in the public demo")
+
+
 # ---- Roles: what a person may do ---------------------------------------------------
 
 

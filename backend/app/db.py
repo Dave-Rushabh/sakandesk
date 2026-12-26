@@ -9,16 +9,32 @@ from enum import Enum
 from typing import Annotated
 
 from fastapi import Depends
-from sqlalchemy import DateTime, TypeDecorator, create_engine
+from sqlalchemy import DateTime, Engine, TypeDecorator, create_engine
 from sqlalchemy import Enum as SqlEnum
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import get_settings
 
-database_url = get_settings().database_url
-# SQLite refuses to be used from several threads unless told otherwise.
-connect_args = {"check_same_thread": False} if database_url.startswith("sqlite") else {}
-engine = create_engine(database_url, connect_args=connect_args, pool_pre_ping=True)
+
+def connection_url(url: str) -> str:
+    """Hosts give "postgres://..." or "postgresql://...". SQLAlchemy also wants the driver."""
+    scheme, _, rest = url.partition("://")
+    return f"postgresql+psycopg://{rest}" if scheme in ("postgres", "postgresql") else url
+
+
+def make_engine(url: str) -> Engine:
+    url = connection_url(url)
+    if url.startswith("sqlite"):
+        # SQLite refuses to be used from several threads unless told otherwise.
+        options = {"connect_args": {"check_same_thread": False}}
+    else:
+        # Hosted databases put a "pooler" in front, which hands each transaction to any free
+        # connection. Prepared statements belong to one connection, so switch them off.
+        options = {"connect_args": {"prepare_threshold": None}}
+    return create_engine(url, pool_pre_ping=True, **options)
+
+
+engine = make_engine(get_settings().database_url)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 

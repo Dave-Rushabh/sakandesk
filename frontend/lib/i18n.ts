@@ -158,7 +158,9 @@ const en = {
     purposes: { triage: "Sorting", draft: "Drafting", ask: "Questions" } as Record<string, string>,
   },
   demo: "Demo mode: simple rules are standing in for Claude until you add an API key.",
+  publicDemo: "This is a public demo with invented people. Everyone can read what you type, so don't use real details. It starts again every day.",
   errors: {
+    demoOff: "This is switched off in the public demo, because everyone shares it.",
     conflict: "This request changed since you opened it. Reload the page and try again.",
     budget: "Today's AI budget is used up. It resets at midnight UTC.",
     ai: "Claude couldn't finish this. Try again in a moment.",
@@ -347,7 +349,9 @@ const ar: Dictionary = {
     purposes: { triage: "التصنيف", draft: "كتابة الرد", ask: "الأسئلة" },
   },
   demo: "وضع تجريبي: قواعد بسيطة تعمل بدلاً من كلود إلى أن تضيف مفتاح API.",
+  publicDemo: "هذه نسخة تجريبية عامة وكل الأشخاص فيها من نسج الخيال. يمكن للجميع قراءة ما تكتبه، فلا تستخدم بيانات حقيقية. تبدأ النسخة من جديد كل يوم.",
   errors: {
+    demoOff: "هذا الإجراء متوقف في النسخة التجريبية العامة لأن الجميع يشاركونها.",
     conflict: "تغيّر هذا الطلب منذ أن فتحته. أعد تحميل الصفحة وحاول مرة أخرى.",
     budget: "نفدت ميزانية الذكاء الاصطناعي لهذا اليوم، وتتجدد عند منتصف الليل بالتوقيت العالمي.",
     ai: "لم يتمكن كلود من إكمال المهمة. حاول مرة أخرى بعد قليل.",

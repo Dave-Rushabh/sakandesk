@@ -1,54 +1,76 @@
-# Deployment plan
+# Deployment
 
-Website on Vercel, API container on AWS, PostgreSQL on AWS. Nothing is deployed yet.
+The website, the Python API and the database all run from one Vercel project. The setup is in
+[`vercel.json`](../vercel.json), and every push to `main` updates the site.
 
 ```
-Browser ──> Vercel (Next.js) ──X-API-Key──> AWS ECS (FastAPI container) ──> PostgreSQL (RDS)
-                                                       └──> Claude API
+Browser ──> Next.js ──private connection, X-API-Key──> FastAPI ──> PostgreSQL (Neon)
+                                                          └──> Claude API
 ```
 
-## You don't need a domain
+Only the website has a public address. The API can't be opened from the internet. You don't need a
+domain: Vercel gives the site a free `*.vercel.app` address.
 
-Vercel gives the site a free `*.vercel.app` address, and ECS Express Mode gives the API its own
-HTTPS address. The browser never talks to the API directly, so visitors only see the website's
-address. A custom domain can be added later, without changing code.
+## Put the public demo online
 
-## Why ECS Express Mode
+1. **Make the GitHub repository public.** Vercel's free plan can refuse a private repository when a
+   commit was written by anyone other than the account owner.
+2. In Vercel, choose **Add New > Project** and import the repository. Keep the root directory as it is
+   and choose the **Services** preset if Vercel asks.
+3. Add these environment variables, then deploy:
 
-Many tutorials use AWS App Runner. It
-[closed to new customers on 30 April 2026](https://docs.aws.amazon.com/apprunner/latest/dg/apprunner-availability-change.html),
-and AWS recommends ECS Express Mode in its place. You give it a container image, and it sets up
-the servers, load balancer and HTTPS.
+   | Name | Value |
+   |---|---|
+   | `ENVIRONMENT` | `demo` |
+   | `SERVICE_API_KEY` | A random text of 32 characters or more |
+   | `INTAKE_API_KEY` | A different random text of 32 characters or more |
+   | `ANTHROPIC_API_KEY` | Optional. Without it, simple rules stand in for Claude |
 
-## Before going public
+   To make a random text, run this in a browser console: `crypto.randomUUID() + crypto.randomUUID()`
+4. In the project, open **Storage**, create a **Neon** database on the free plan in **Frankfurt**, and
+   connect it to the project for Production. This adds `DATABASE_URL` for you.
+5. **Redeploy**, so that the app sees the database. The first start creates the tables and demo data.
 
+Until step 5 the pages show an error. That is expected: the API refuses to start without a database.
+
+### What is different in the public demo
+
+- Everyone uses the same three demo accounts, so nobody can change staff, passwords or save an import.
+- Each page asks visitors not to type real details.
+- After a day, the next start of the API removes everything and brings back the invented data.
+  A database that contains any other staff account is never cleared.
+
+### Costs
+
+Vercel's free plan is for personal, non-commercial projects. An open page keeps a connection to
+receive live updates, and that uses server time. A tab that has been hidden for five minutes
+disconnects by itself. Check **Usage** in Vercel now and then.
+
+With a Claude key, set a monthly spend limit in the Claude Console as well. `DAILY_BUDGET_USD`
+(0.50 by default) stops new calls each day, but anyone can visit a public demo.
+
+## For a real company
+
+- [ ] Use a paid Vercel plan: the free one doesn't allow commercial use.
 - [ ] Set `ENVIRONMENT=production` and `SEED_DEMO_DATA=false`. The API refuses to start with demo
-      passwords or a short service key, and hides its `/docs` page.
-- [ ] Create the first admin inside the container: `python -m app.create_admin`.
+      passwords or short keys.
+- [ ] Create the first admin from a computer that has the database address:
+      `DATABASE_URL="..." python -m app.create_admin`.
+- [ ] Leave `INTAKE_API_KEY` empty to switch the example tenant page off, or connect the company's site.
 - [ ] Limit sign-in attempts per network address with the Vercel firewall. The app already pauses an
       account after 5 wrong passwords, but can't see one attacker trying many accounts.
-- [ ] Run one API container, or run `alembic upgrade head` once before starting several.
-- [ ] Switch on automatic backups for the database, and practise restoring one.
-- [ ] Set a monthly spend limit in the Claude Console, as well as `DAILY_BUDGET_USD`.
-- [ ] Set an AWS budget alert. The load balancer, container and database cost money every hour,
-      even with no visitors. Delete them when you aren't showing the project.
+- [ ] Switch on database backups, and practise restoring one.
+- [ ] Use a separate database for preview deployments, so a test can't touch real data.
 
-## API on AWS
+Services in one project share their environment variables. The Claude key is therefore also visible to
+the website's **server**, though never to a browser. Use two Vercel projects to separate them.
 
-1. Create an ECR repository and push the image built from `backend/`.
-2. Create a small PostgreSQL database in RDS that only the API can reach.
-3. Store `ANTHROPIC_API_KEY`, `SERVICE_API_KEY`, `INTAKE_API_KEY` and `DATABASE_URL` in AWS Secrets Manager.
-4. Create an ECS Express Mode service from the image: port `8000`, health check `/health`,
-   `ENVIRONMENT=production`, `SEED_DEMO_DATA=false`, and the four secrets.
+## Good to know
 
-`DATABASE_URL` looks like `postgresql+psycopg://user:password@host:5432/sakandesk?sslmode=require`.
-Make the service key with `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
-
-## Website on Vercel
-
-1. Import the GitHub repository and set the root directory to `frontend`.
-2. Add `API_URL` (the ECS address, no slash at the end) and the same `SERVICE_API_KEY`.
-   Leave `INTAKE_API_KEY` empty, which switches the example tenant page off.
+- **Python packages** come from `backend/requirements.txt`. Don't add a `backend/pyproject.toml`: Vercel
+  would read that file instead and leave the packages out.
+- **Services** is a beta feature of Vercel. The Dockerfiles still work, so the same app can move to any
+  host that runs containers.
 
 ## One company, one copy
 
@@ -57,7 +79,8 @@ database, its own hosting account and its own Claude key, so there is no other c
 
 ## Connecting the company's website
 
-Their server sends each tenant's request to the API. The key must stay on their server, never in
+On Vercel the API is private, so first add a rewrite for `/api/intake/(.*)` to the `api` service,
+above the one for the website in `vercel.json`. Their server then sends each tenant's request to the API. The key must stay on their server, never in
 the page itself. Sending the same `reference` twice is safe and creates one request.
 
 ```bash

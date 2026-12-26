@@ -154,8 +154,12 @@ def test_failed_approval_leaves_no_history(sign_in, session):
 
 @pytest.mark.parametrize(
     "unsafe",
-    [{"service_api_key": "short"}, {"service_api_key": "x" * 32, "seed_demo_data": True}],
+    [{"service_api_key": "short", "seed_demo_data": False}, {"seed_demo_data": True}],
 )
 def test_production_refuses_unsafe_settings(unsafe):
     with pytest.raises(ValidationError):
-        Settings(_env_file=None, environment="production", **unsafe)
+        Settings(
+            _env_file=None,
+            environment="production",
+            **{"service_api_key": "x" * 32, "database_url": "postgres://host/name", **unsafe},
+        )

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { PublicDemoNote } from "@/components/demo-note";
 import { Form } from "@/components/form";
 import { Night } from "@/components/shell";
 import { Towers } from "@/components/towers";
@@ -26,6 +27,7 @@ export default async function SignIn({ params }: PageProps<"/[locale]/sign-in">)
       </Night>
       <main className="centred">
         <h1>{t.title}</h1>
+        <PublicDemoNote t={dictionaries[locale]} />
         <Form action={signIn} locale={locale} submit={t.submit} busy={t.busy} className="fields">
           <label htmlFor="email">{t.email}</label>
           <input id="email" name="email" type="email" autoComplete="username" required maxLength={254} dir="ltr" />

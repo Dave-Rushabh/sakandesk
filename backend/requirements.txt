@@ -1,4 +1,4 @@
-# Like "dependencies" in package.json. == pins an exact version.
+# Like "dependencies" in package.json. Vercel reads this file too. == pins an exact version.
 alembic==1.20.1
 anthropic==2.25.0
 argon2-cffi==25.1.0

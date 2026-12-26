@@ -1,13 +1,13 @@
 """Admins add people, change roles and switch accounts off. Accounts are never deleted."""
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from app.db import SessionDep
 from app.models import Action, Staff, StaffSession
 from app.schemas import StaffCreate, StaffOut, StaffUpdate
-from app.security import StaffManager, hasher
+from app.security import StaffManager, hasher, refuse_in_public_demo
 from app.services.history import record
 
 router = APIRouter(prefix="/api/staff", tags=["staff"])
@@ -18,7 +18,7 @@ def list_staff(session: SessionDep, _admin: StaffManager) -> list[StaffOut]:
     return session.scalars(select(Staff).order_by(Staff.is_active.desc(), Staff.name)).all()
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, dependencies=[Depends(refuse_in_public_demo)])
 def add_staff(body: StaffCreate, session: SessionDep, admin: StaffManager) -> StaffOut:
     person = Staff(
         email=body.email,
@@ -36,7 +36,7 @@ def add_staff(body: StaffCreate, session: SessionDep, admin: StaffManager) -> St
     return person
 
 
-@router.patch("/{staff_id}")
+@router.patch("/{staff_id}", dependencies=[Depends(refuse_in_public_demo)])
 def update_staff(
     staff_id: int, body: StaffUpdate, session: SessionDep, admin: StaffManager
 ) -> StaffOut:

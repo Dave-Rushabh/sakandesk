@@ -13,10 +13,12 @@ export class ApiError extends Error {
   }
 }
 
+// Vercel adds a slash at the end of this address, so remove it.
+const apiUrl = () => (process.env.API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+
 async function send<T>(path: string, init: RequestInit, headers: Record<string, string>): Promise<T> {
-  const base = process.env.API_URL ?? "http://localhost:8000";
   if (typeof init.body === "string") headers["Content-Type"] = "application/json";
-  const response = await fetch(`${base}/api${path}`, { ...init, cache: "no-store", headers });
+  const response = await fetch(`${apiUrl()}/api${path}`, { ...init, cache: "no-store", headers });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     throw new ApiError(response.status, typeof body?.detail === "string" ? body.detail : path);
@@ -93,7 +95,7 @@ export const intake = {
 /** Pass a live stream from the API to the browser. The keys stay here, on the server. */
 export async function liveStream(request: Request, path: string, headers: Record<string, string>) {
   const lastSeen = request.headers.get("last-event-id");
-  const upstream = await fetch(`${process.env.API_URL ?? "http://localhost:8000"}/api${path}`, {
+  const upstream = await fetch(`${apiUrl()}/api${path}`, {
     headers: { ...headers, ...(lastSeen && { "Last-Event-ID": lastSeen }) },
     cache: "no-store",
     signal: request.signal, // Stop when the person closes the page.

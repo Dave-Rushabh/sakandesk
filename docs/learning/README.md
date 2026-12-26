@@ -19,7 +19,7 @@ Course lessons are from [Claude Platform 101](https://academy.claude.com/courses
 | 9 | Skills, MCP, built-in tools, managed agents | New code | Built-in tools; Skills; MCP; both managed agent lessons; Building with Claude Code | Build a weekly report |
 | 10 | Passwords, sessions, roles | `backend/app/security.py`, `routers/auth.py`, `tests/test_security.py` | | Add a read-only "viewer" role, with tests |
 | 11 | Reading files safely | `backend/app/services/importer.py`, `tests/test_import.py` | | Import technicians too |
-| 12 | Deployment | `docs/DEPLOYMENT.md`, `.github/workflows/ci.yml` | Quiz and badge | Put it online |
+| 12 | Deployment | `docs/DEPLOYMENT.md`, `vercel.json`, `app/setup.py`, `.github/workflows/ci.yml` | Quiz and badge | Put it online |
 
 ## Question for each step
 
@@ -40,7 +40,7 @@ Course lessons are from [Claude Platform 101](https://academy.claude.com/courses
 
 | JavaScript / Node | Python | Example in this project |
 |---|---|---|
-| `package.json` | `requirements.txt`, `pyproject.toml` | `backend/` |
+| `package.json` | `requirements.txt` | `backend/` |
 | `node_modules` | `.venv` | made by `python -m venv .venv` |
 | `null`, `undefined` | `None` | `app/models.py` |
 | Template literal | f-string | `app/services/demo.py` |
@@ -55,4 +55,4 @@ Course lessons are from [Claude Platform 101](https://academy.claude.com/courses
 | bcrypt, `express-session` | argon2, our own sessions | `app/security.py` |
 | Prisma, Mongoose | SQLAlchemy | `app/models.py` |
 | Jest `beforeEach` | pytest fixture | `tests/conftest.py` |
-| ESLint and Prettier | ruff | `backend/pyproject.toml` |
+| ESLint and Prettier | ruff | `backend/ruff.toml` |
