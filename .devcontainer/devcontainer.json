@@ -1,0 +1,26 @@
+// GitHub Codespaces: a complete computer in the browser, with everything installed.
+{
+  "name": "SakanDesk",
+  "image": "mcr.microsoft.com/devcontainers/python:3.14-trixie",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "24" },
+    "ghcr.io/devcontainers/features/docker-in-docker:2": { "moby": false }
+  },
+  // GitHub asks for this when the codespace is created. It is stored encrypted, not in the code.
+  "secrets": {
+    "ANTHROPIC_API_KEY": {
+      "description": "Optional. A key from the Claude Console. Without it, SakanDesk runs in demo mode.",
+      "documentationUrl": "https://platform.claude.com"
+    }
+  },
+  "postCreateCommand": "pip install -r backend/requirements-dev.txt && npm ci --prefix frontend",
+  "postAttachCommand": "bash .devcontainer/start.sh",
+  "forwardPorts": [3000, 8000],
+  "portsAttributes": {
+    "3000": { "label": "Website", "onAutoForward": "openBrowserOnce" },
+    "8000": { "label": "API", "onAutoForward": "silent" }
+  },
+  "customizations": {
+    "vscode": { "extensions": ["ms-python.python", "charliermarsh.ruff"] }
+  }
+}

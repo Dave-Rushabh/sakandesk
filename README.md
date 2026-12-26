@@ -164,7 +164,11 @@ It has a limit of 6 turns, and new calls stop at a daily budget. Every call is l
 
 ## Try it in two minutes
 
-You only need Docker. No API key, no account.
+**In your browser, with nothing to install:**
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Dave-Rushabh/sakandesk)
+The website opens by itself when it is ready.
+
+**On your computer**, you only need Docker. No API key, no account.
 
 ```bash
 git clone https://github.com/Dave-Rushabh/sakandesk.git

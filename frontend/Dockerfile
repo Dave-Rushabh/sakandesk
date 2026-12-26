@@ -4,6 +4,8 @@ WORKDIR /srv
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+# Only set inside GitHub Codespaces. See next.config.ts.
+ARG CODESPACE_NAME=""
 RUN npm run build
 
 FROM node:24-slim

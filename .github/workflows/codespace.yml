@@ -1,0 +1,26 @@
+# Builds the Codespaces setup and starts the app in it. Runs only when that setup changes.
+name: Codespace
+on:
+  push:
+    branches: [main]
+    paths: [".devcontainer/**", ".github/workflows/codespace.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: devcontainers/ci@v0.3
+        with:
+          push: never
+          runCmd: |
+            set -e
+            python --version && node --version && docker --version
+            (bash .devcontainer/start.sh > /tmp/start.log 2>&1 &)
+            curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3000/en/sign-in | grep -q 'Sign in' || { cat /tmp/start.log; exit 1; }
+            curl --fail --silent http://localhost:3000/en/report | grep -q 'Dhow Tower'
+            cd backend && python -m evals.run_evals

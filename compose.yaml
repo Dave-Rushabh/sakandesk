@@ -34,7 +34,10 @@ services:
       retries: 12
 
   web:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        CODESPACE_NAME: ${CODESPACE_NAME:-}
     environment:
       API_URL: http://api:8000
       SERVICE_API_KEY: local-only-key
