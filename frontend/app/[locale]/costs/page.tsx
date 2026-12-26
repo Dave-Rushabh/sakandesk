@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { DemoNote } from "@/components/demo-note";
+import { Nav, Night } from "@/components/shell";
 import { api } from "@/lib/api";
 import { dictionaries, isLocale } from "@/lib/i18n";
 
@@ -10,15 +11,26 @@ export default async function Costs({ params }: PageProps<"/[locale]/costs">) {
   if (!isLocale(locale)) notFound();
   const t = dictionaries[locale];
   const report = await api.costs();
+  const percent = Math.min(100, Math.round((report.spent_today_usd / report.daily_budget_usd) * 100)) || 0;
+  // <bdi> keeps "$0.50" in one piece inside Arabic text.
+  const headline = t.costs.today.split(/(\{spent\}|\{limit\})/).map((part, index) =>
+    part === "{spent}" ? <bdi key={index}>{dollars(report.spent_today_usd)}</bdi>
+    : part === "{limit}" ? <bdi key={index}>{dollars(report.daily_budget_usd)}</bdi> : part);
   return (
-    <>
-      <DemoNote t={t} />
-      <h1>{t.costs.title}</h1>
-      <dl className="cost-summary">
-        <div><dt>{t.costs.today}</dt><dd dir="ltr">{dollars(report.spent_today_usd)}</dd></div>
-        <div><dt>{t.costs.limit}</dt><dd dir="ltr">{dollars(report.daily_budget_usd)}</dd></div>
-        <div><dt>{t.costs.total}</dt><dd dir="ltr">{dollars(report.total_usd)}</dd></div>
-      </dl>
+    <div className="stacked">
+      <Night locale={locale}>
+        <Nav locale={locale} />
+        <div className="budget">
+          <h1>{headline}</h1>
+          <div className="meter" role="img" aria-label={t.costs.used.replace("{n}", String(percent))}>
+            <div style={{ inlineSize: `${percent}%` }} />
+          </div>
+          <p>{t.costs.limitHelp}</p>
+        </div>
+      </Night>
+      <main>
+        <DemoNote t={t} />
+        {report.rows.length > 0 && <h2>{t.costs.total.replace("{n}", dollars(report.total_usd))}</h2>}
       {report.rows.length === 0 ? <p>{t.costs.empty}</p> : (
         <div className="table-scroll">
           <table>
@@ -41,6 +53,7 @@ export default async function Costs({ params }: PageProps<"/[locale]/costs">) {
           </table>
         </div>
       )}
-    </>
+      </main>
+    </div>
   );
 }

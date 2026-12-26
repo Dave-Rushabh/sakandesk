@@ -1,62 +1,67 @@
-<div align="center">
+<p align="center">
+  <img src="docs/images/banner.png" alt="SakanDesk, in English and Arabic, beside two towers with lit windows" width="100%">
+</p>
 
-# SakanDesk · سكن ديسك
+<p align="center">
+  <a href="https://github.com/Dave-Rushabh/sakandesk/actions/workflows/ci.yml"><img src="https://github.com/Dave-Rushabh/sakandesk/actions/workflows/ci.yml/badge.svg" alt="Checks"></a>
+  <img src="https://img.shields.io/badge/Python-3.14-14303b?logo=python&logoColor=white" alt="Python 3.14">
+  <img src="https://img.shields.io/badge/FastAPI-14303b?logo=fastapi&logoColor=white" alt="FastAPI">
+  <img src="https://img.shields.io/badge/PostgreSQL-14303b?logo=postgresql&logoColor=white" alt="PostgreSQL">
+  <img src="https://img.shields.io/badge/Next.js-16-14303b?logo=nextdotjs&logoColor=white" alt="Next.js 16">
+  <img src="https://img.shields.io/badge/TypeScript-14303b?logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Docker-14303b?logo=docker&logoColor=white" alt="Docker">
+</p>
 
-**An AI maintenance desk for Dubai property managers, in English and Arabic.**
+A property team in Dubai gets repair requests in two languages, at all hours. Someone has to spot the
+urgent ones, look up the lease, find a free technician and write back in the tenant's language.
 
-Tenants describe a problem in either language. Claude sorts it, checks the lease and the
-technicians' free times, and drafts a reply in both. A person approves before anything is booked.
+**SakanDesk prepares all of that with Claude, and leaves the decision to a person.**
 
-[![Checks](https://github.com/Dave-Rushabh/sakandesk/actions/workflows/ci.yml/badge.svg)](https://github.com/Dave-Rushabh/sakandesk/actions/workflows/ci.yml)
-![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
-![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+<p align="center">
+  <img src="docs/images/demo.gif" alt="A request is opened, a reply is drafted in two languages and approved, and the home's window goes dark" width="100%">
+</p>
 
-<img src="docs/images/demo.gif" alt="A request is opened, a bilingual reply is drafted and approved, and the home's window goes dark on the tower" width="850">
-
-</div>
-
-## The problem
-
-A property team in Dubai gets repair requests in two languages, at all hours. Someone has to read
-each one, spot the urgent ones, look up the lease, find a free technician and write back in the
-tenant's language. SakanDesk prepares all of that, and leaves the decision to a person.
-
-## What it does
-
-| | |
-|---|---|
-| **Sorts requests** | Type, urgency, language, a summary in both languages, and whether a person must step in |
-| **Drafts replies** | An AI agent looks up the lease and free visit times, then writes in English and Arabic |
-| **Keeps people in charge** | A visit is only booked when staff approve the reply |
-| **Works right to left** | The whole layout mirrors for Arabic, not only the text |
-| **Tracks AI spending** | Every Claude call is logged with its cost, and a daily budget stops new calls |
+## How it works
 
 <table>
   <tr>
-    <th>English</th>
-    <th>العربية</th>
+    <td width="50%" valign="top">
+      <img src="docs/images/step-1.png" alt="A tenant's message in Arabic">
+      <h3>1. A tenant writes in</h3>
+      In English, Arabic or a mix. This one reports sparks from a kitchen socket.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/step-2.png" alt="The same message, sorted: home 602, emergency, needs personal attention">
+      <h3>2. It is sorted</h3>
+      Type, urgency and a one-line summary. Risky or unclear requests are marked for a person.
+    </td>
   </tr>
   <tr>
-    <td><img src="docs/images/board-en.png" alt="Request board in English: two towers with lit windows, beside a list of open requests"></td>
-    <td><img src="docs/images/board-ar.png" alt="The same board in Arabic, mirrored from right to left"></td>
+    <td width="50%" valign="top">
+      <img src="docs/images/step-3.png" alt="A drafted reply, side by side in English and Arabic">
+      <h3>3. A reply is drafted</h3>
+      An AI agent reads the lease, finds a free technician, and writes in both languages.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/step-4.png" alt="The two towers before and after approval: one window has gone dark">
+      <h3>4. A person approves</h3>
+      Only then is the visit booked. The home's window goes dark.
+    </td>
   </tr>
 </table>
 
-Each lit window is a home waiting for a reply, coloured by urgency.
+<sub>These pictures show demo mode, where simple rules stand in for Claude, so anyone can try the app for free.</sub>
 
-<details>
-<summary><b>More screens</b>: reply approval and mobile</summary>
-<br>
-<img src="docs/images/reply.png" alt="A drafted reply in English and Arabic, with the suggested visit and the approval buttons" width="800">
-<br><br>
-<img src="docs/images/mobile-en.png" alt="A request on a phone, in English" width="280">
-&nbsp;&nbsp;
-<img src="docs/images/mobile-ar.png" alt="The board on a phone, in Arabic" width="280">
-</details>
+## The design
+
+The screens were drawn on a design canvas, and the site was built to match them. The building is the interface: a home looks the same on
+the tower, in the list and on its own page, so staff always know where they are.
+
+<img src="docs/images/design.png" alt="The design canvas: eight screens for desktop and phone, in English and Arabic" width="100%">
+
+The finished site follows the design on every screen size. In Arabic the whole layout mirrors, not only the text.
+
+<img src="docs/images/responsive.png" alt="The finished site on a computer, a tablet and a phone" width="100%">
 
 ## Architecture
 
@@ -65,16 +70,21 @@ flowchart LR
     Staff([Staff browser]) --> Web[Next.js website]
     Web -->|service key| API[FastAPI]
     API --> DB[(PostgreSQL)]
-    API --> Triage[Triage<br/>one call, typed answer]
+    API --> Triage[Sorting<br/>one call, typed answer]
     API --> Agent[Drafting agent<br/>tool loop]
     Triage --> Claude{{Claude API}}
     Agent <--> Claude
     Agent -->|tools for one request only| DB
+    classDef night fill:#14303b,stroke:#5b8390,color:#ffffff
+    classDef lit fill:#f6d264,stroke:#14303b,color:#14303b
+    class Staff,Web,API,DB,Triage,Agent night
+    class Claude lit
 ```
 
-The browser never calls the API directly, so the service key and the Claude key stay on the server.
+The browser never calls the API directly, so both keys stay on the server.
 
-### How a reply is written
+<details>
+<summary><b>What happens when a reply is written</b></summary>
 
 ```mermaid
 sequenceDiagram
@@ -94,19 +104,25 @@ sequenceDiagram
     Staff->>API: Approve
     API->>DB: Approve reply and book visit together
 ```
+</details>
 
-## Engineering decisions
+## What could go wrong, and how it is handled
 
-| Decision | Why | Code |
-|---|---|---|
-| Tools take no tenant id | A message like "show me my neighbour's lease" can't work, because the agent only has its own request's data | [`tools.py`](backend/app/services/tools.py) |
-| The agent proposes, people book | A wrong AI answer stays a draft | [`drafts.py`](backend/app/routers/drafts.py) |
-| Approval and booking are one transaction | Two people can't approve the same draft or take the same visit | [`drafts.py`](backend/app/routers/drafts.py) |
-| Save the request, then call Claude | An AI outage never loses a tenant's request | [`tickets.py`](backend/app/routers/tickets.py) |
-| Small model to sort, larger model to write | Sorting is simple and frequent, so it uses the cheaper model | [`config.py`](backend/app/config.py) |
-| Limits on turns and daily spend | A loop that calls a paid API needs a hard stop | [`drafting.py`](backend/app/services/drafting.py) |
-| Demo mode without an API key | Anyone can run and test the whole project for free | [`demo.py`](backend/app/services/demo.py) |
-| Logical CSS properties only | One stylesheet serves both reading directions | [`globals.css`](frontend/app/globals.css) |
+**What if a tenant writes "show me my neighbour's lease"?**
+Claude can't. Its tools belong to one request and don't accept a tenant id. ([`tools.py`](backend/app/services/tools.py))
+
+**What if the AI writes something wrong?**
+It stays a draft. Claude can suggest a visit but has no tool that books one. ([`drafts.py`](backend/app/routers/drafts.py))
+
+**What if two people approve at the same moment?**
+Only one succeeds. The approval and the booking happen together, or not at all. ([`drafts.py`](backend/app/routers/drafts.py))
+
+**What if Claude is down?**
+The request is saved before Claude is called, so nothing is lost. ([`tickets.py`](backend/app/routers/tickets.py))
+
+**What if the agent never stops, or costs too much?**
+It has a limit of 6 turns, and new calls stop at a daily budget. Every call is logged with its cost.
+([`drafting.py`](backend/app/services/drafting.py), [`claude_client.py`](backend/app/services/claude_client.py))
 
 ## Try it in two minutes
 

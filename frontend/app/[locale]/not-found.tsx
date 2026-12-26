@@ -7,9 +7,9 @@ export default function NotFound() {
   const locale = useParams().locale === "ar" ? "ar" : "en";
   const t = dictionaries[locale].errors;
   return (
-    <div className="narrow">
+    <main className="message">
       <h1>{t.notFound}</h1>
       <Link className="button primary" href={`/${locale}`}>{t.home}</Link>
-    </div>
+    </main>
   );
 }

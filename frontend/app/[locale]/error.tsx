@@ -5,10 +5,10 @@ import { dictionaries } from "@/lib/i18n";
 export default function ErrorPage() {
   const t = dictionaries[useParams().locale === "ar" ? "ar" : "en"].errors;
   return (
-    <div className="narrow">
+    <main className="message">
       <h1>{t.title}</h1>
       <p>{t.offline}</p>
       <button className="button primary" onClick={() => window.location.reload()}>{t.retry}</button>
-    </div>
+    </main>
   );
 }
