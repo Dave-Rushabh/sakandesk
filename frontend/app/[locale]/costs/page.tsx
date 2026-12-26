@@ -1,15 +1,12 @@
-import { notFound } from "next/navigation";
 import { DemoNote } from "@/components/demo-note";
-import { Nav, Night } from "@/components/shell";
+import { Office } from "@/components/shell";
 import { api } from "@/lib/api";
-import { dictionaries, isLocale } from "@/lib/i18n";
+import { signedIn } from "@/lib/guard";
 
 const dollars = (value: number) => `$${value.toFixed(value > 0 && value < 0.1 ? 4 : 2)}`;
 
 export default async function Costs({ params }: PageProps<"/[locale]/costs">) {
-  const { locale } = await params;
-  if (!isLocale(locale)) notFound();
-  const t = dictionaries[locale];
+  const { locale, me, t } = await signedIn((await params).locale, "see_costs");
   const report = await api.costs();
   const percent = Math.min(100, Math.round((report.spent_today_usd / report.daily_budget_usd) * 100)) || 0;
   // <bdi> keeps "$0.50" in one piece inside Arabic text.
@@ -17,22 +14,15 @@ export default async function Costs({ params }: PageProps<"/[locale]/costs">) {
     part === "{spent}" ? <bdi key={index}>{dollars(report.spent_today_usd)}</bdi>
     : part === "{limit}" ? <bdi key={index}>{dollars(report.daily_budget_usd)}</bdi> : part);
   return (
-    <div className="stacked">
-      <Night locale={locale}>
-        <Nav locale={locale} />
-        <div className="budget">
-          <h1>{headline}</h1>
-          <div className="meter" role="img" aria-label={t.costs.used.replace("{n}", String(percent))}>
-            <div style={{ inlineSize: `${percent}%` }} />
-          </div>
-          <p>{t.costs.limitHelp}</p>
-        </div>
-      </Night>
-      <main>
-        <DemoNote t={t} />
-        {report.rows.length > 0 && <h2>{t.costs.total.replace("{n}", dollars(report.total_usd))}</h2>}
+    <Office locale={locale} me={me} title={headline} help={t.costs.limitHelp} extra={
+      <div className="meter" role="img" aria-label={t.costs.used.replace("{n}", String(percent))}>
+        <div style={{ inlineSize: `${percent}%` }} />
+      </div>
+    }>
+      <DemoNote t={t} me={me} />
+      {report.rows.length > 0 && <h2>{t.costs.total.replace("{n}", dollars(report.total_usd))}</h2>}
       {report.rows.length === 0 ? <p>{t.costs.empty}</p> : (
-        <div className="table-scroll">
+        <div className="table-scroll" tabIndex={0}>
           <table>
             <thead>
               <tr>
@@ -53,7 +43,6 @@ export default async function Costs({ params }: PageProps<"/[locale]/costs">) {
           </table>
         </div>
       )}
-      </main>
-    </div>
+    </Office>
   );
 }

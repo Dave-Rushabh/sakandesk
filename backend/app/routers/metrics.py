@@ -7,13 +7,14 @@ from app.config import get_settings
 from app.db import SessionDep
 from app.models import AIRun
 from app.schemas import CostReportOut, ModelCostOut
+from app.security import CostReader
 from app.services.claude_client import spent_today
 
 router = APIRouter(prefix="/api/metrics", tags=["metrics"])
 
 
 @router.get("/cost")
-def cost_report(session: SessionDep) -> CostReportOut:
+def cost_report(session: SessionDep, _staff: CostReader) -> CostReportOut:
     query = (
         select(
             AIRun.model,
@@ -46,7 +47,6 @@ def cost_report(session: SessionDep) -> CostReportOut:
         )
     settings = get_settings()
     return CostReportOut(
-        demo_mode=settings.demo_mode,
         daily_budget_usd=settings.daily_budget_usd,
         spent_today_usd=spent_today(session),
         total_usd=sum(row.cost_usd for row in rows),

@@ -5,10 +5,12 @@ Node equivalent: the file where you create your Prisma client or Mongoose connec
 
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from enum import Enum
 from typing import Annotated
 
 from fastapi import Depends
 from sqlalchemy import DateTime, TypeDecorator, create_engine
+from sqlalchemy import Enum as SqlEnum
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import get_settings
@@ -22,6 +24,13 @@ SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 class Base(DeclarativeBase):
     """Every table class inherits from this."""
+
+    # Store enums as plain text ("cooling"), so adding a value later needs no migration.
+    type_annotation_map = {
+        Enum: SqlEnum(
+            Enum, native_enum=False, length=40, values_callable=lambda e: [x.value for x in e]
+        )
+    }
 
 
 class UtcDateTime(TypeDecorator):
@@ -49,5 +58,11 @@ def get_session() -> Iterator[Session]:
         yield session
 
 
+def get_session_factory() -> sessionmaker[Session]:
+    """For work that continues after the response has been sent."""
+    return SessionLocal
+
+
 # Endpoints write `session: SessionDep` and FastAPI fills it in.
 SessionDep = Annotated[Session, Depends(get_session)]
+SessionFactoryDep = Annotated[sessionmaker[Session], Depends(get_session_factory)]

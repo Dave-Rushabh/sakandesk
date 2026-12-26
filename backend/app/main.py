@@ -5,15 +5,17 @@ Then open http://localhost:8000/docs to try every endpoint in the browser.
 """
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
+from alembic import command
+from alembic.config import Config
 from anthropic import APIError
 from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 
-from app import models  # noqa: F401  (importing it registers the tables)
 from app.config import get_settings
-from app.db import Base, SessionLocal, engine
-from app.routers import drafts, metrics, tickets
+from app.db import SessionLocal
+from app.routers import auth, drafts, history, imports, intake, metrics, staff, tickets
 from app.security import require_service_key
 from app.seed import seed
 from app.services.claude_client import AIResponseError, BudgetExceededError
@@ -22,21 +24,28 @@ from app.services.claude_client import AIResponseError, BudgetExceededError
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Code before `yield` runs at start-up, and code after it runs at shutdown."""
-    # Creates missing tables only. Step 4 of the learning path replaces this with migrations.
-    Base.metadata.create_all(engine)
+    # Bring the database up to date. Like `prisma migrate deploy`.
+    command.upgrade(Config(Path(__file__).parent.parent / "alembic.ini"), "head")
     if get_settings().seed_demo_data:
         with SessionLocal() as session:
             seed(session)
     yield
 
 
-app = FastAPI(title="SakanDesk API", version="0.1.0", lifespan=lifespan)
+in_production = get_settings().environment == "production"
+app = FastAPI(
+    title="SakanDesk API",
+    version="0.2.0",
+    lifespan=lifespan,
+    # The page at /docs is helpful for us, and for an attacker. Only developers get it.
+    openapi_url=None if in_production else "/openapi.json",
+)
 
 # Every route in these files needs the service key. Like app.use("/api", requireKey, router).
 protected = [Depends(require_service_key)]
-app.include_router(tickets.router, dependencies=protected)
-app.include_router(drafts.router, dependencies=protected)
-app.include_router(metrics.router, dependencies=protected)
+for module in (auth, tickets, drafts, history, metrics, staff, imports):
+    app.include_router(module.router, dependencies=protected)
+app.include_router(intake.router)  # Has its own key, for the property company's website.
 
 
 @app.get("/health")

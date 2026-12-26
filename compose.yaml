@@ -22,6 +22,7 @@ services:
     environment: # These win over the values in .env.
       DATABASE_URL: postgresql+psycopg://sakandesk:local-only-password@db:5432/sakandesk
       SERVICE_API_KEY: local-only-key
+      INTAKE_API_KEY: local-only-intake-key
     ports:
       - "127.0.0.1:8000:8000" # your computer : container
     depends_on:
@@ -37,6 +38,8 @@ services:
     environment:
       API_URL: http://api:8000
       SERVICE_API_KEY: local-only-key
+      INTAKE_API_KEY: local-only-intake-key # Switches on the example tenant page.
+      ALLOW_HTTP_COOKIE: "true" # Because this runs on http://localhost, not https.
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

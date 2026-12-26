@@ -18,7 +18,7 @@ urgent ones, look up the lease, find a free technician and write back in the ten
 **SakanDesk prepares all of that with Claude, and leaves the decision to a person.**
 
 <p align="center">
-  <img src="docs/images/demo.gif" alt="A request is opened, a reply is drafted in two languages and approved, and the home's window goes dark" width="100%">
+  <img src="docs/images/demo.gif" alt="A tenant reports a problem, home 804 lights up for the team, a reply is drafted in two languages and approved, and the window goes dark" width="100%">
 </p>
 
 ## How it works
@@ -26,14 +26,14 @@ urgent ones, look up the lease, find a free technician and write back in the ten
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/images/step-1.png" alt="A tenant's message in Arabic">
-      <h3>1. A tenant writes in</h3>
-      In English, Arabic or a mix. This one reports sparks from a kitchen socket.
+      <img src="docs/images/step-1.png" alt="A form with building, apartment, name and message">
+      <h3>1. A tenant reports a problem</h3>
+      On the property company's own website, in English or Arabic.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/images/step-2.png" alt="The same message, sorted: home 602, emergency, needs personal attention">
-      <h3>2. It is sorted</h3>
-      Type, urgency and a one-line summary. Risky or unclear requests are marked for a person.
+      <img src="docs/images/step-2.png" alt="The same request on the team's board: home 804, high urgency, needs a reply">
+      <h3>2. The team sees it, sorted</h3>
+      Home, floor, name, time, type and urgency. Risky requests are marked for personal attention.
     </td>
   </tr>
   <tr>
@@ -44,7 +44,7 @@ urgent ones, look up the lease, find a free technician and write back in the ten
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/step-4.png" alt="The two towers before and after approval: one window has gone dark">
-      <h3>4. A person approves</h3>
+      <h3>4. A manager approves</h3>
       Only then is the visit booked. The home's window goes dark.
     </td>
   </tr>
@@ -52,12 +52,24 @@ urgent ones, look up the lease, find a free technician and write back in the ten
 
 <sub>These pictures show demo mode, where simple rules stand in for Claude, so anyone can try the app for free.</sub>
 
+## Who can do what
+
+| | Agent | Manager | Admin |
+|---|:---:|:---:|:---:|
+| Handle requests and write drafts | ✓ | ✓ | ✓ |
+| Approve replies and book visits | | ✓ | ✓ |
+| See the action history and AI costs | | ✓ | ✓ |
+| Import homes and tenants | | | ✓ |
+| Add staff and change roles | | | ✓ |
+
+The Python API checks the role on every request. Hiding a button on the website is only for convenience.
+
 ## The design
 
 The screens were drawn on a design canvas, and the site was built to match them. The building is the interface: a home looks the same on
 the tower, in the list and on its own page, so staff always know where they are.
 
-<img src="docs/images/design.png" alt="The design canvas: eight screens for desktop and phone, in English and Arabic" width="100%">
+<img src="docs/images/design.png" alt="The design canvas: fourteen screens for desktop and phone, in English and Arabic" width="100%">
 
 The finished site follows the design on every screen size. In Arabic the whole layout mirrors, not only the text.
 
@@ -67,8 +79,10 @@ The finished site follows the design on every screen size. In Arabic the whole l
 
 ```mermaid
 flowchart LR
-    Staff([Staff browser]) --> Web[Next.js website]
-    Web -->|service key| API[FastAPI]
+    Tenant([Tenant]) --> Site[Property company's website]
+    Site -->|intake key: can send, can't read| API[FastAPI]
+    Staff([Staff]) --> Web[Next.js website]
+    Web -->|service key and session| API
     API --> DB[(PostgreSQL)]
     API --> Triage[Sorting<br/>one call, typed answer]
     API --> Agent[Drafting agent<br/>tool loop]
@@ -77,11 +91,12 @@ flowchart LR
     Agent -->|tools for one request only| DB
     classDef night fill:#14303b,stroke:#5b8390,color:#ffffff
     classDef lit fill:#f6d264,stroke:#14303b,color:#14303b
-    class Staff,Web,API,DB,Triage,Agent night
+    class Tenant,Site,Staff,Web,API,DB,Triage,Agent night
     class Claude lit
 ```
 
-The browser never calls the API directly, so both keys stay on the server.
+The browser never calls the API directly, so every key stays on a server. Each property company gets its
+own copy with its own database, so no other company's data is ever in it.
 
 <details>
 <summary><b>What happens when a reply is written</b></summary>
@@ -111,6 +126,29 @@ sequenceDiagram
 **What if a tenant writes "show me my neighbour's lease"?**
 Claude can't. Its tools belong to one request and don't accept a tenant id. ([`tools.py`](backend/app/services/tools.py))
 
+**What if someone steals the database?**
+Passwords are stored as Argon2 hashes, and sessions as fingerprints that can't be used to sign in.
+([`security.py`](backend/app/security.py))
+
+**What if someone leaves the company?**
+An admin switches the account off, and every open browser is signed out at once. ([`staff.py`](backend/app/routers/staff.py))
+
+**What if someone tries to hide what they did?**
+The app has no way to change the history, and the database refuses edits and deletions, even from an app
+admin. Only the owner of the database server could remove that lock.
+([`0002_protect_history.py`](backend/migrations/versions/0002_protect_history.py))
+
+**What if a tenant puts code in their message?**
+It is shown as plain text, and a content security policy blocks any script that isn't ours. ([`proxy.ts`](frontend/proxy.ts))
+
+**What if an import file is wrong, or dangerous?**
+It is checked first, and saves all rows or none. Oversized files, zip bombs and scripts are refused.
+([`importer.py`](backend/app/services/importer.py))
+
+**What if there are thousands of homes?**
+Search and paging happen in the database, and only two buildings are drawn at a time. With 20,000 homes and
+10,000 requests, a search took 0.1 to 0.25 seconds on a two-core test machine. ([`directory.py`](backend/app/services/directory.py))
+
 **What if the AI writes something wrong?**
 It stays a draft. Claude can suggest a visit but has no tool that books one. ([`drafts.py`](backend/app/routers/drafts.py))
 
@@ -134,7 +172,13 @@ cd sakandesk
 docker compose up --build
 ```
 
-Open <http://localhost:3000> for the website, or <http://localhost:8000/docs> for the API reference.
+| Open | To see |
+|---|---|
+| <http://localhost:3000/en/report> | The tenant's side: report a problem |
+| <http://localhost:3000> | The team's side: choose a demo agent, manager or admin |
+| <http://localhost:8000/docs> | The API, with a page to try each endpoint |
+
+Dhow Tower, apartment 504 is a good home to report a problem from.
 
 <details>
 <summary><b>Use real Claude answers</b></summary>
@@ -160,6 +204,8 @@ cd frontend
 npm install
 npm run dev
 ```
+
+To use the tenant page too, set the same `INTAKE_API_KEY` in `backend/.env` and `frontend/.env.local`.
 </details>
 
 ## Quality
@@ -167,6 +213,10 @@ npm run dev
 Every push runs linting, tests, a type check, and a full start of all three containers on
 [GitHub Actions](.github/workflows/ci.yml). The tests replace Claude with a scripted stand-in, so
 they are free and cover failures too: cut-off answers, refusals, bad tool input and a spent budget.
+
+The security tests try to break in: every endpoint without signing in, every role on every protected
+action, old and stolen sessions, repeated wrong passwords, and requests sent twice. A new endpoint that
+someone forgets to protect fails the tests automatically.
 
 Tests show that the code works. A separate check, `python -m evals.run_evals`, measures whether the
 **answers** are right, on 14 labelled messages in English and Arabic:
@@ -181,8 +231,8 @@ Tests show that the code works. A separate check, `python -m evals.run_evals`, m
 The full flow works in demo mode. Next:
 
 - [ ] Run with Claude and publish the results and cost per request
-- [ ] Database migrations
-- [ ] Staff login
+- [ ] Sign in with a second step, or with the company's own accounts
+- [ ] Send approved replies by email or WhatsApp
 - [ ] Deploy: Vercel for the website, AWS for the API ([plan](docs/DEPLOYMENT.md))
 
 <details>
@@ -192,6 +242,8 @@ The full flow works in demo mode. Next:
 |---|---|
 | `backend/app/routers` | API endpoints |
 | `backend/app/services` | Everything that uses Claude |
+| `backend/app/security.py` | Keys, passwords, sessions and roles |
+| `backend/migrations` | Changes to the database, in order |
 | `backend/app/prompts` | The rules Claude follows when it writes |
 | `backend/tests`, `backend/evals` | Tests and answer quality checks |
 | `frontend/app`, `frontend/components` | Pages and components |

@@ -1,4 +1,4 @@
-"""Invented demo data: two towers, their tenants, technician visits and some tickets."""
+"""Invented demo data: staff, two towers, their tenants, technician visits and requests."""
 
 from datetime import date, datetime, time, timedelta
 
@@ -6,19 +6,33 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import (
+    Action,
     Building,
     Category,
     Language,
     Lease,
+    Role,
+    Staff,
     TechnicianSlot,
     Tenant,
     Ticket,
+    TicketSource,
     TicketStatus,
     Unit,
     Urgency,
     utc_now,
 )
+from app.security import hasher
+from app.services.history import record
 from app.services.tools import DUBAI
+
+# Public on purpose, for the demo. config.py refuses to start production with demo data.
+DEMO_PASSWORD = "sakandesk-demo-2026"
+DEMO_STAFF = [
+    ("agent@demo.sakandesk.test", "Aisha Rahman", Role.AGENT),
+    ("manager@demo.sakandesk.test", "Marcus Reid", Role.MANAGER),
+    ("admin@demo.sakandesk.test", "Noura Saleh", Role.ADMIN),
+]
 
 FLOORS = 9
 UNITS_PER_FLOOR = 4
@@ -70,6 +84,17 @@ TICKETS = [
 def seed(session: Session) -> None:
     if session.scalar(select(Building.id).limit(1)):
         return  # Already filled in. Running this twice is safe.
+
+    for email, name, role in DEMO_STAFF:
+        session.add(
+            Staff(
+                email=email,
+                name=name,
+                role=role,
+                password_hash=hasher.hash(DEMO_PASSWORD),
+                must_change_password=False,
+            )
+        )
 
     buildings = [
         Building(name_en="Dhow Tower", name_ar="برج الداو"),
@@ -123,19 +148,24 @@ def seed(session: Session) -> None:
 
     for name, text, category, urgency, summary_en, summary_ar, needs_human, hours in TICKETS:
         tenant, unit = homes[name]
-        session.add(
-            Ticket(
-                tenant=tenant,
-                unit=unit,
-                text=text,
-                status=TicketStatus.TRIAGED,
-                category=category,
-                urgency=urgency,
-                language=tenant.preferred_language,
-                summary_en=summary_en,
-                summary_ar=summary_ar,
-                needs_human=needs_human,
-                created_at=utc_now() - timedelta(hours=hours),
-            )
+        ticket = Ticket(
+            tenant=tenant,
+            unit=unit,
+            text=text,
+            status=TicketStatus.TRIAGED,
+            category=category,
+            urgency=urgency,
+            language=tenant.preferred_language,
+            summary_en=summary_en,
+            summary_ar=summary_ar,
+            needs_human=needs_human,
+            source=TicketSource.WEBSITE,
+            contact_name=tenant.name,
+            contact_phone="+971 50 000 0000",
+            created_at=utc_now() - timedelta(hours=hours),
         )
+        session.add(ticket)
+        session.flush()
+        record(session, Action.REQUEST_RECEIVED, ticket=ticket, source=ticket.source)
+        record(session, Action.REQUEST_SORTED, ticket=ticket, urgency=urgency)
     session.commit()

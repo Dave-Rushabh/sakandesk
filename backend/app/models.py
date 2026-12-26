@@ -6,7 +6,7 @@
 from datetime import UTC, date, datetime
 from enum import StrEnum
 
-from sqlalchemy import JSON, ForeignKey, Text
+from sqlalchemy import JSON, ForeignKey, Index, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base, UtcDateTime
@@ -52,17 +52,47 @@ class ReviewStatus(StrEnum):
     REJECTED = "rejected"
 
 
+class TicketSource(StrEnum):
+    STAFF = "staff"
+    WEBSITE = "website"
+
+
+class Role(StrEnum):
+    AGENT = "agent"
+    MANAGER = "manager"
+    ADMIN = "admin"
+
+
+class Action(StrEnum):
+    """Everything the history records."""
+
+    SIGNED_IN = "signed_in"
+    SIGN_IN_FAILED = "sign_in_failed"
+    SIGNED_OUT = "signed_out"
+    PASSWORD_CHANGED = "password_changed"
+    REQUEST_RECEIVED = "request_received"
+    REQUEST_SORTED = "request_sorted"
+    DRAFT_WRITTEN = "draft_written"
+    DRAFT_APPROVED = "draft_approved"
+    DRAFT_REJECTED = "draft_rejected"
+    DATA_IMPORTED = "data_imported"
+    STAFF_ADDED = "staff_added"
+    STAFF_CHANGED = "staff_changed"
+    PASSWORD_RESET = "password_reset"
+
+
 class Building(Base):
     __tablename__ = "buildings"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name_en: Mapped[str]
+    name_en: Mapped[str] = mapped_column(unique=True)
     name_ar: Mapped[str]
     units: Mapped[list[Unit]] = relationship(back_populates="building")
 
 
 class Unit(Base):
     __tablename__ = "units"
+    __table_args__ = (UniqueConstraint("building_id", "number"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     building_id: Mapped[int] = mapped_column(ForeignKey("buildings.id"), index=True)
@@ -96,6 +126,7 @@ class Lease(Base):
 
 class Ticket(Base):
     __tablename__ = "tickets"
+    __table_args__ = (Index("ix_tickets_board", "status", "urgency", "created_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id"))
@@ -103,6 +134,13 @@ class Ticket(Base):
     text: Mapped[str] = mapped_column(Text)
     status: Mapped[TicketStatus] = mapped_column(default=TicketStatus.NEW)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+
+    source: Mapped[TicketSource] = mapped_column(default=TicketSource.STAFF)
+    # Who reported it, when it came from the website. This may not be the person on the lease.
+    contact_name: Mapped[str | None]
+    contact_phone: Mapped[str | None]
+    # The website's own number for this request, so sending it twice creates only one.
+    external_reference: Mapped[str | None] = mapped_column(unique=True)
 
     # Empty until triage has run.
     category: Mapped[Category | None]
@@ -162,3 +200,51 @@ class AIRun(Base):
     latency_ms: Mapped[int]
     stop_reason: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now, index=True)
+
+
+class Staff(Base):
+    __tablename__ = "staff"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(unique=True)  # Always lower case.
+    name: Mapped[str]
+    role: Mapped[Role]
+    password_hash: Mapped[str]
+    must_change_password: Mapped[bool] = mapped_column(default=True)
+    is_active: Mapped[bool] = mapped_column(default=True)
+    failed_sign_ins: Mapped[int] = mapped_column(default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+
+
+class StaffSession(Base):
+    """One signed-in browser. Deleting the row signs it out at once."""
+
+    __tablename__ = "staff_sessions"
+
+    # A fingerprint of the token, never the token: a stolen database can't be used to sign in.
+    token_hash: Mapped[str] = mapped_column(primary_key=True)
+    staff_id: Mapped[int] = mapped_column(ForeignKey("staff.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+    last_used_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+    staff: Mapped[Staff] = relationship()
+
+
+class HistoryEvent(Base):
+    """Who did what, and when. The database itself refuses to change or delete these rows."""
+
+    __tablename__ = "history"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now, index=True)
+    action: Mapped[Action] = mapped_column(index=True)
+    staff_id: Mapped[int | None] = mapped_column(ForeignKey("staff.id"), index=True)
+    # The name at that moment, so the history stays true if someone is renamed later.
+    actor: Mapped[str | None]
+    ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id"), index=True)
+    details: Mapped[dict] = mapped_column(JSON, default=dict)
+    ticket: Mapped[Ticket | None] = relationship()
+
+    @property
+    def unit_number(self) -> str | None:
+        return self.ticket.unit.number if self.ticket else None

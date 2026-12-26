@@ -5,8 +5,10 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.db import SessionDep
-from app.models import Draft, ReviewStatus, TechnicianSlot, TicketStatus, utc_now
+from app.models import Action, Draft, ReviewStatus, TechnicianSlot, TicketStatus, utc_now
 from app.schemas import TicketDetailOut
+from app.security import Reviewer
+from app.services.history import record
 
 router = APIRouter(prefix="/api/drafts", tags=["drafts"])
 
@@ -27,7 +29,7 @@ def claim_pending_draft(session: Session, draft_id: int, new_status: ReviewStatu
 
 
 @router.post("/{draft_id}/approve")
-def approve_draft(draft_id: int, session: SessionDep) -> TicketDetailOut:
+def approve_draft(draft_id: int, session: SessionDep, staff: Reviewer) -> TicketDetailOut:
     draft = claim_pending_draft(session, draft_id, ReviewStatus.APPROVED)
     if draft.proposed_slot_id:
         booked = session.execute(
@@ -43,13 +45,15 @@ def approve_draft(draft_id: int, session: SessionDep) -> TicketDetailOut:
             session.rollback()  # Undo the approval too: both happen, or neither.
             raise HTTPException(409, "That visit time is no longer free. Write a new reply.")
     draft.ticket.status = TicketStatus.APPROVED
+    record(session, Action.DRAFT_APPROVED, staff=staff, ticket=draft.ticket)
     session.commit()
     return draft.ticket
 
 
 @router.post("/{draft_id}/reject")
-def reject_draft(draft_id: int, session: SessionDep) -> TicketDetailOut:
+def reject_draft(draft_id: int, session: SessionDep, staff: Reviewer) -> TicketDetailOut:
     draft = claim_pending_draft(session, draft_id, ReviewStatus.REJECTED)
     draft.ticket.status = TicketStatus.TRIAGED
+    record(session, Action.DRAFT_REJECTED, staff=staff, ticket=draft.ticket)
     session.commit()
     return draft.ticket

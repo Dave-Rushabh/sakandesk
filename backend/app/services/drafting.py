@@ -11,7 +11,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.models import Draft, ReviewStatus, Ticket, TicketStatus
+from app.models import Action, Draft, ReviewStatus, Staff, Ticket, TicketStatus
 from app.services import demo
 from app.services.claude_client import (
     AIResponseError,
@@ -19,6 +19,7 @@ from app.services.claude_client import (
     get_client,
     record_run,
 )
+from app.services.history import record
 from app.services.tools import TOOL_DEFINITIONS, Toolbox, ToolError
 
 MAX_TURNS = 6  # A loop that calls a paid API always needs an upper limit.
@@ -79,7 +80,7 @@ def run_agent(session: Session, ticket: Ticket, toolbox: Toolbox) -> None:
     raise AIResponseError(f"No reply after {MAX_TURNS} turns")
 
 
-def create_draft(session: Session, ticket: Ticket) -> Draft:
+def create_draft(session: Session, ticket: Ticket, staff: Staff | None = None) -> Draft:
     toolbox = Toolbox(session, ticket)
     if get_settings().demo_mode:
         demo.write_reply(ticket, toolbox)
@@ -101,5 +102,6 @@ def create_draft(session: Session, ticket: Ticket) -> Draft:
     )
     ticket.status = TicketStatus.AWAITING_APPROVAL
     session.add(draft)
+    record(session, Action.DRAFT_WRITTEN, staff=staff, ticket=ticket)
     session.commit()
     return draft

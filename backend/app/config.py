@@ -21,6 +21,8 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite:///./sakandesk.db"
     service_api_key: SecretStr = SecretStr("")
+    # A second key, for the property company's own website. It can only send requests in.
+    intake_api_key: SecretStr = SecretStr("")
     environment: Literal["development", "production"] = "development"
     seed_demo_data: bool = True
 
@@ -30,9 +32,13 @@ class Settings(BaseSettings):
         return not self.anthropic_api_key.get_secret_value()
 
     @model_validator(mode="after")
-    def require_service_key_in_production(self) -> Self:
-        if self.environment == "production" and not self.service_api_key.get_secret_value():
-            raise ValueError("SERVICE_API_KEY must be set when ENVIRONMENT=production")
+    def refuse_unsafe_production(self) -> Self:
+        """The app won't start in production with a setting that is only safe for a demo."""
+        if self.environment == "production":
+            if len(self.service_api_key.get_secret_value()) < 32:
+                raise ValueError("SERVICE_API_KEY needs at least 32 characters in production")
+            if self.seed_demo_data:
+                raise ValueError("SEED_DEMO_DATA must be false: demo passwords are public")
         return self
 
 

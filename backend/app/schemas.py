@@ -5,10 +5,20 @@ error when one doesn't match, and builds the page at /docs from them.
 """
 
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.models import Category, Language, ReviewStatus, TicketStatus, Urgency
+from app.models import (
+    Action,
+    Category,
+    Language,
+    ReviewStatus,
+    Role,
+    TicketSource,
+    TicketStatus,
+    Urgency,
+)
 
 
 class FromDatabase(BaseModel):
@@ -52,8 +62,8 @@ class UnitOut(FromDatabase):
     building: BuildingOut
 
 
-class UnitWithTenantOut(UnitOut):
-    tenant_name: str | None
+class HomeOut(UnitOut):
+    tenant_name: str
 
 
 class TenantOut(FromDatabase):
@@ -89,13 +99,66 @@ class TicketOut(FromDatabase):
     summary_en: str | None
     summary_ar: str | None
     needs_human: bool
+    source: TicketSource
+    contact_name: str | None
     created_at: datetime
     tenant: TenantOut
     unit: UnitOut
 
 
+class HistoryOut(FromDatabase):
+    id: int
+    created_at: datetime
+    action: Action
+    actor: str | None
+    ticket_id: int | None
+    unit_number: str | None
+    details: dict
+
+
 class TicketDetailOut(TicketOut):
+    contact_phone: str | None
+    external_reference: str | None
     drafts: list[DraftOut]
+
+
+class UnitView(BaseModel):
+    id: int
+    floor: int
+    number: str
+    tenant_name: str | None
+
+
+class LitHome(BaseModel):
+    unit_id: int
+    ticket_id: int
+    urgency: Urgency | None
+    answered: bool
+
+
+class BuildingView(BaseModel):
+    """One building to draw, with the homes whose windows are lit."""
+
+    id: int
+    name_en: str
+    name_ar: str
+    units: list[UnitView]
+    lit: list[LitHome]
+
+
+class Page[Item](BaseModel):
+    """One page of a list. `Page[TicketOut]` is a generic, like Page<Ticket> in TypeScript."""
+
+    items: list[Item]
+    total: int
+    page: int
+    page_size: int
+
+
+class BoardOut(Page[TicketOut]):
+    homes_waiting: int
+    counts: dict[Urgency, int]
+    skyline: list[BuildingView]
 
 
 class ModelCostOut(BaseModel):
@@ -110,7 +173,6 @@ class ModelCostOut(BaseModel):
 
 
 class CostReportOut(BaseModel):
-    demo_mode: bool
     daily_budget_usd: float
     spent_today_usd: float
     total_usd: float
@@ -125,3 +187,114 @@ class TicketCreate(BaseModel):
 
     unit_id: int
     text: str = Field(min_length=5, max_length=2000)
+
+
+# ---- Staff and signing in ----------------------------------------------------------
+
+Email = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, to_lower=True, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+    ),
+]
+NewPassword = Annotated[str, StringConstraints(min_length=12, max_length=128)]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)]
+
+
+class SignIn(BaseModel):
+    email: Email
+    password: str = Field(min_length=1, max_length=128)
+
+
+class SignedInOut(BaseModel):
+    token: str
+    max_age_seconds: int
+
+
+class StaffOut(FromDatabase):
+    id: int
+    email: str
+    name: str
+    role: Role
+    is_active: bool
+    must_change_password: bool
+
+
+class MeOut(StaffOut):
+    permissions: list[str]
+    demo_mode: bool
+
+
+class DemoAccountOut(BaseModel):
+    email: str
+    name: str
+    role: Role
+    password: str
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(max_length=128)
+    new_password: NewPassword
+
+
+class StaffCreate(BaseModel):
+    email: Email
+    name: Name
+    role: Role
+    temporary_password: NewPassword
+
+
+class StaffUpdate(BaseModel):
+    """Only the fields that are sent are changed."""
+
+    role: Role | None = None
+    is_active: bool | None = None
+    temporary_password: NewPassword | None = None
+
+
+# ---- Requests from the property company's website ----------------------------------
+
+
+class IntakeRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    reference: str = Field(
+        min_length=8, max_length=64, description="Your own unique number for this request."
+    )
+    building: str = Field(max_length=120, description="The building's name, English or Arabic.")
+    unit: str = Field(min_length=1, max_length=20)
+    name: Name
+    phone: str | None = Field(default=None, max_length=30, pattern=r"^[0-9+() \-]*$")
+    message: str = Field(min_length=5, max_length=2000)
+
+
+class IntakeReceipt(BaseModel):
+    """Says only that the request arrived. It never confirms who lives in a home."""
+
+    reference: str
+    ticket_id: int
+
+
+class BuildingName(FromDatabase):
+    name_en: str
+    name_ar: str
+
+
+# ---- Import ------------------------------------------------------------------------
+
+
+class ImportProblem(BaseModel):
+    row: int
+    column: str | None
+    problem: str
+
+
+class ImportReport(BaseModel):
+    saved: bool
+    rows: int
+    new_buildings: int = 0
+    new_homes: int = 0
+    new_leases: int = 0
+    updated_leases: int = 0
+    problem_count: int = 0
+    problems: list[ImportProblem] = []

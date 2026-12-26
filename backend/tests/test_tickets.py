@@ -2,7 +2,7 @@ from app.models import TechnicianSlot
 
 
 def first_leased_unit(client) -> dict:
-    return next(unit for unit in client.get("/api/units").json() if unit["tenant_name"])
+    return client.get("/api/homes").json()["items"][0]
 
 
 def new_ticket(client, text="The AC stopped working") -> dict:
@@ -34,13 +34,14 @@ def test_short_text_is_refused(client):
 
 
 def test_empty_unit_is_refused(client):
-    empty = next(unit for unit in client.get("/api/units").json() if not unit["tenant_name"])
+    units = client.get("/api/buildings/1").json()["units"]
+    empty = next(unit for unit in units if not unit["tenant_name"])
     body = {"unit_id": empty["id"], "text": "Is anyone there?"}
     assert client.post("/api/tickets", json=body).status_code == 404
 
 
 def test_filter_by_urgency(client):
-    tickets = client.get("/api/tickets", params={"urgency": "emergency"}).json()
+    tickets = client.get("/api/tickets", params={"urgency": "emergency"}).json()["items"]
     assert [ticket["urgency"] for ticket in tickets] == ["emergency"]
 
 
@@ -89,3 +90,34 @@ def test_wrong_service_key_is_refused(client, monkeypatch):
     finally:
         monkeypatch.undo()
         get_settings.cache_clear()
+
+
+def test_search_finds_a_home_by_building_and_number(client):
+    found = client.get("/api/tickets", params={"q": "dhow 504"}).json()
+    assert [ticket["unit"]["number"] for ticket in found["items"]] == ["504"]
+    assert found["homes_waiting"] == 7  # The headline ignores the search.
+
+
+def test_search_works_in_arabic(client):
+    found = client.get("/api/tickets", params={"q": "شرر"}).json()
+    assert found["total"] == 1
+
+
+def test_search_text_is_never_a_command(client):
+    for text in ("%", "_", "' OR 1=1 --", "\\"):
+        assert client.get("/api/tickets", params={"q": text}).json()["total"] == 0
+
+
+def test_pages_cover_everything_once(client):
+    seen = []
+    for page in (1, 2, 3):
+        found = client.get("/api/tickets", params={"page": page, "page_size": 3}).json()
+        assert found["total"] == 7
+        seen += [ticket["id"] for ticket in found["items"]]
+    assert len(seen) == len(set(seen)) == 7
+
+
+def test_most_urgent_comes_first(client):
+    items = client.get("/api/tickets").json()["items"]
+    order = ["emergency", "high", "high", "normal", "normal", "normal", "low"]
+    assert [ticket["urgency"] for ticket in items] == order
