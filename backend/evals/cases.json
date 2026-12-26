@@ -1,0 +1,16 @@
+[
+  {"text": "AC is blowing warm air in the living room since this morning", "category": "cooling", "urgency": "high", "language": "en", "needs_human": false},
+  {"text": "I smell gas near the cooker", "category": "appliance", "urgency": "emergency", "language": "en", "needs_human": true},
+  {"text": "The hallway light bulb is gone, no rush", "category": "electrical", "urgency": "low", "language": "en", "needs_human": false},
+  {"text": "My neighbour is stuck in the lift on floor 6", "category": "access", "urgency": "emergency", "language": "en", "needs_human": true},
+  {"text": "Water is pouring through the ceiling", "category": "plumbing", "urgency": "emergency", "language": "en", "needs_human": true},
+  {"text": "Fridge that came with the flat is not cold any more", "category": "appliance", "urgency": "normal", "language": "en", "needs_human": false},
+  {"text": "I will send my lawyer if you do not return my deposit", "category": "other", "urgency": "normal", "language": "en", "needs_human": true},
+  {"text": "Saw two cockroaches in the bathroom", "category": "pest", "urgency": "normal", "language": "en", "needs_human": false},
+  {"text": "المكيف يصدر صوتاً عالياً لكنه ما زال يبرد", "category": "cooling", "urgency": "normal", "language": "ar", "needs_human": false},
+  {"text": "انقطعت المياه عن الشقة بالكامل", "category": "plumbing", "urgency": "high", "language": "ar", "needs_human": false},
+  {"text": "أشم رائحة حريق من لوحة الكهرباء", "category": "electrical", "urgency": "emergency", "language": "ar", "needs_human": true},
+  {"text": "أريد تعويضاً عن الأثاث الذي تلف بسبب التسرب", "category": "plumbing", "urgency": "normal", "language": "ar", "needs_human": true},
+  {"text": "مفتاح الباب الرئيسي انكسر داخل القفل ولا أستطيع الدخول", "category": "access", "urgency": "high", "language": "ar", "needs_human": false},
+  {"text": "Hello, المكيف not working since yesterday please", "category": "cooling", "urgency": "high", "language": "en", "needs_human": false}
+]

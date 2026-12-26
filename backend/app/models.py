@@ -1,0 +1,164 @@
+"""Database tables. Node equivalent: schema.prisma, or your Mongoose schemas.
+
+`Mapped[str]` is a required column and `Mapped[str | None]` may be empty (NULL).
+"""
+
+from datetime import UTC, date, datetime
+from enum import StrEnum
+
+from sqlalchemy import JSON, ForeignKey, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db import Base, UtcDateTime
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+# StrEnum is close to a TypeScript string union: only these values are allowed.
+class Language(StrEnum):
+    EN = "en"
+    AR = "ar"
+
+
+class Category(StrEnum):
+    COOLING = "cooling"
+    PLUMBING = "plumbing"
+    ELECTRICAL = "electrical"
+    APPLIANCE = "appliance"
+    ACCESS = "access"
+    PEST = "pest"
+    OTHER = "other"
+
+
+class Urgency(StrEnum):
+    EMERGENCY = "emergency"
+    HIGH = "high"
+    NORMAL = "normal"
+    LOW = "low"
+
+
+class TicketStatus(StrEnum):
+    NEW = "new"
+    TRIAGED = "triaged"
+    AWAITING_APPROVAL = "awaiting_approval"
+    APPROVED = "approved"
+
+
+class ReviewStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+class Building(Base):
+    __tablename__ = "buildings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name_en: Mapped[str]
+    name_ar: Mapped[str]
+    units: Mapped[list[Unit]] = relationship(back_populates="building")
+
+
+class Unit(Base):
+    __tablename__ = "units"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    building_id: Mapped[int] = mapped_column(ForeignKey("buildings.id"), index=True)
+    floor: Mapped[int]
+    number: Mapped[str]
+    building: Mapped[Building] = relationship(back_populates="units")
+    leases: Mapped[list[Lease]] = relationship(back_populates="unit")
+
+
+class Tenant(Base):
+    __tablename__ = "tenants"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    preferred_language: Mapped[Language]
+
+
+class Lease(Base):
+    __tablename__ = "leases"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id"))
+    unit_id: Mapped[int] = mapped_column(ForeignKey("units.id"), index=True)
+    start_date: Mapped[date]
+    end_date: Mapped[date]
+    # Repairs that cost less than this are the tenant's responsibility.
+    tenant_pays_below_aed: Mapped[int]
+    tenant: Mapped[Tenant] = relationship()
+    unit: Mapped[Unit] = relationship(back_populates="leases")
+
+
+class Ticket(Base):
+    __tablename__ = "tickets"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id"))
+    unit_id: Mapped[int] = mapped_column(ForeignKey("units.id"), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    status: Mapped[TicketStatus] = mapped_column(default=TicketStatus.NEW)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+
+    # Empty until triage has run.
+    category: Mapped[Category | None]
+    urgency: Mapped[Urgency | None]
+    language: Mapped[Language | None]
+    summary_en: Mapped[str | None] = mapped_column(Text)
+    summary_ar: Mapped[str | None] = mapped_column(Text)
+    needs_human: Mapped[bool] = mapped_column(default=False)
+
+    tenant: Mapped[Tenant] = relationship()
+    unit: Mapped[Unit] = relationship()
+    drafts: Mapped[list[Draft]] = relationship(back_populates="ticket", order_by="Draft.id")
+
+
+class TechnicianSlot(Base):
+    __tablename__ = "technician_slots"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    technician: Mapped[str]
+    category: Mapped[Category]
+    starts_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    is_booked: Mapped[bool] = mapped_column(default=False)
+
+
+class Draft(Base):
+    """A reply written by AI, plus the visit it proposes. A person must approve both."""
+
+    __tablename__ = "drafts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id"), index=True)
+    body_en: Mapped[str] = mapped_column(Text)
+    body_ar: Mapped[str] = mapped_column(Text)
+    status: Mapped[ReviewStatus] = mapped_column(default=ReviewStatus.PENDING)
+    proposed_slot_id: Mapped[int | None] = mapped_column(ForeignKey("technician_slots.id"))
+    # Which tools were called, in order, so staff can see what the reply is based on.
+    steps: Mapped[list[str]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+    ticket: Mapped[Ticket] = relationship(back_populates="drafts")
+    proposed_slot: Mapped[TechnicianSlot | None] = relationship()
+
+
+class AIRun(Base):
+    """One row per Claude call. This is what the costs page and the budget use."""
+
+    __tablename__ = "ai_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id"), index=True)
+    purpose: Mapped[str]
+    model: Mapped[str]
+    input_tokens: Mapped[int]
+    output_tokens: Mapped[int]
+    cache_read_tokens: Mapped[int]
+    cache_write_tokens: Mapped[int]
+    cost_usd: Mapped[float]
+    latency_ms: Mapped[int]
+    stop_reason: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now, index=True)

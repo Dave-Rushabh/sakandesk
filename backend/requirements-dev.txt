@@ -1,0 +1,5 @@
+# Like "devDependencies". The first line pulls in the main list as well.
+-r requirements.txt
+httpx==0.29.0
+pytest==9.2.0
+ruff==0.17.8

@@ -1,0 +1,47 @@
+# Runs the whole project:  docker compose up --build
+# Inside Compose, containers reach each other by service name: "db", "api", "web".
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: sakandesk
+      POSTGRES_PASSWORD: local-only-password # Never reuse this outside your computer.
+      POSTGRES_DB: sakandesk
+    volumes:
+      - db-data:/var/lib/postgresql/data # Keeps the data when the container is removed.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sakandesk"]
+      interval: 3s
+      retries: 20
+
+  api:
+    build: ./backend
+    env_file:
+      - path: ./backend/.env # Your Claude key goes in here, not in the image.
+        required: false
+    environment: # These win over the values in .env.
+      DATABASE_URL: postgresql+psycopg://sakandesk:local-only-password@db:5432/sakandesk
+      SERVICE_API_KEY: local-only-key
+    ports:
+      - "127.0.0.1:8000:8000" # your computer : container
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      retries: 12
+
+  web:
+    build: ./frontend
+    environment:
+      API_URL: http://api:8000
+      SERVICE_API_KEY: local-only-key
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  db-data:
