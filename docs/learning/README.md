@@ -1,4 +1,4 @@
-# Learning path
+# Python for a JavaScript developer: learning path
 
 The whole app already works. We go through it one step at a time: read the files, compare
 them with Node, then change something yourself. A step is done when you can answer its
@@ -8,7 +8,7 @@ Course lessons are from [Claude Platform 101](https://academy.claude.com/courses
 
 | Step | Python and Docker topics | Files to open | Course lesson | Your task |
 |---|---|---|---|---|
-| 1 | Variables, functions, lists, dicts, classes, errors | `learn/01-python-basics/` | What is the Claude Platform? | Finish `exercise.py` |
+| 1 | Variables, functions, lists, dicts, classes, errors | `docs/learning/01-python-basics/` | What is the Claude Platform? | Finish `exercise.py` |
 | 2 | Virtual environments, packages, settings, type hints | `backend/requirements.txt`, `backend/app/config.py` | | Add a `company_name` setting |
 | 3 | FastAPI, decorators, Pydantic, `Depends` | `backend/app/main.py`, `schemas.py`, `routers/tickets.py` | | Add a `category` filter to `GET /api/tickets` |
 | 4 | Dockerfile, images, containers, Compose, volumes, database tables and migrations | `backend/Dockerfile`, `frontend/Dockerfile`, `compose.yaml`, `backend/app/models.py`, `db.py` | | Add a phone number to tenants, with an Alembic migration |
