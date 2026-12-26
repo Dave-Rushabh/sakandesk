@@ -26,6 +26,25 @@ MAX_ROWS = 20_000
 MAX_PROBLEMS_SHOWN = 50
 
 
+# Pydantic's own messages are written for programmers. These are for the person with the file.
+DATE_HELP = "Write dates as 2026-01-31 or 31/01/2026"
+PLAIN_WORDS = {
+    "missing": "Fill in this column",
+    "string_type": "Fill in this column",
+    "int_type": "Fill in this column",
+    "int_parsing": "Write a whole number",
+    "int_from_float": "Write a whole number",
+    "enum": "Write en or ar",
+    "date_type": DATE_HELP,
+    "date_parsing": DATE_HELP,
+    "date_from_datetime_parsing": DATE_HELP,
+    "date_from_datetime_inexact": DATE_HELP,
+    "greater_than_equal": "This number is too small",
+    "less_than_equal": "This number is too large",
+    "string_too_long": "This text is too long",
+}
+
+
 class ImportFileError(Exception):
     """The file as a whole can't be read."""
 
@@ -38,7 +57,7 @@ def read_date(value):
         try:
             return datetime.strptime(value.strip(), "%d/%m/%Y").date()
         except ValueError:
-            raise ValueError("Write dates as 2026-01-31 or 31/01/2026") from None
+            raise ValueError(DATE_HELP) from None
     return value
 
 
@@ -163,7 +182,8 @@ def import_file(session: Session, filename: str, content: bytes) -> ImportReport
         except ValidationError as error:
             for item in error.errors():
                 column = str(item["loc"][0]) if item["loc"] else None
-                problem(number, column, item["msg"].removeprefix("Value error, "))
+                words = PLAIN_WORDS.get(item["type"], item["msg"].removeprefix("Value error, "))
+                problem(number, column, words)
             continue
 
         key = (row.building_en.lower(), row.unit, row.lease_start)

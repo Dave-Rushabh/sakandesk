@@ -16,6 +16,7 @@ function whatFits(units: UnitView[], matters: (home: UnitView) => unknown) {
   const shown = pick(all, FLOORS, ([, homes]) => homes.some(matters)).sort(([a], [b]) => b - a);
   return {
     total: all.length,
+    wide: all.some(([, homes]) => homes.length > HOMES),
     floors: shown.map(([floor, homes]) => ({
       floor, homes: pick(homes, HOMES, matters).sort((a, b) => a.number.localeCompare(b.number, "en", { numeric: true })),
     })),
@@ -29,7 +30,7 @@ export function Towers({ buildings, locale, renderHome, captions = true }: {
   return (
     <div className="towers">
       {buildings.map((building) => {
-        const { floors, total } = whatFits(building.units, renderHome);
+        const { floors, total, wide } = whatFits(building.units, renderHome);
         return (
           // Every second building has a curved roof, so they are easy to tell apart.
           <figure className={building.id % 2 ? "tower curved" : "tower"} key={building.id}>
@@ -44,7 +45,9 @@ export function Towers({ buildings, locale, renderHome, captions = true }: {
             {captions && (
               <figcaption>
                 {nameOf(building, locale)}
-                {total > FLOORS && <span>{fill(dictionaries[locale].board.more, { shown: FLOORS, total })}</span>}
+                {total > FLOORS
+                  ? <span>{fill(dictionaries[locale].board.more, { shown: FLOORS, total })}</span>
+                  : wide && <span>{dictionaries[locale].board.part}</span>}
               </figcaption>
             )}
           </figure>

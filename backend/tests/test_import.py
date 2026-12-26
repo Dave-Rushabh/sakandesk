@@ -3,6 +3,7 @@ import io
 import json
 import zipfile
 from datetime import date, datetime
+from pathlib import Path
 
 import pytest
 from openpyxl import Workbook
@@ -109,3 +110,25 @@ def test_zip_bomb_is_refused(upload):
     with zipfile.ZipFile(bomb, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("xl/worksheets/sheet1.xml", b"0" * (90 * 1024 * 1024))
     assert upload(("homes.xlsx", bomb.getvalue())).json()["detail"].endswith("too large")
+
+
+SAMPLES = Path(__file__).parents[2] / "samples"
+
+
+def test_sample_file_imports(upload):
+    name = "dubai-homes.xlsx"
+    report = upload((name, (SAMPLES / name).read_bytes())).json()
+    assert (report["saved"], report["new_buildings"], report["new_homes"]) == (True, 6, 311)
+
+
+def test_sample_mistakes_are_explained_in_plain_words(upload):
+    name = "homes-with-mistakes.xlsx"
+    report = upload((name, (SAMPLES / name).read_bytes())).json()
+    assert report["saved"] is False
+    assert [(x["row"], x["problem"]) for x in report["problems"]] == [
+        (4, "The lease ends before it starts"),
+        (6, "Fill in all tenant columns, or leave all of them empty"),
+        (8, "Write a whole number"),
+        (10, "This home is in the file twice"),
+        (12, "Write en or ar"),
+    ]

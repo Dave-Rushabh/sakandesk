@@ -180,6 +180,10 @@ docker compose up --build
 
 Dhow Tower, apartment 504 is a good home to report a problem from.
 
+**Try the import:** sign in as Noura (admin), open her menu, choose *Import homes* and upload a file from
+[`samples`](samples). `dubai-homes.xlsx` adds 6 invented buildings with 311 homes, and
+`homes-with-mistakes.xlsx` shows how problems are explained.
+
 <details>
 <summary><b>Use real Claude answers</b></summary>
 <br>
@@ -248,6 +252,7 @@ The full flow works in demo mode. Next:
 | `backend/tests`, `backend/evals` | Tests and answer quality checks |
 | `frontend/app`, `frontend/components` | Pages and components |
 | `frontend/lib/i18n.ts` | All text, in both languages |
+| `samples` | Invented Excel files for trying the import |
 | `docs/learning` | Notes on Python for JavaScript developers |
 </details>
 
