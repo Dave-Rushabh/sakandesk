@@ -101,8 +101,8 @@ def write_reply(ticket: Ticket, toolbox: Toolbox) -> None:
     if slots:
         toolbox.run("propose_visit", {"slot_id": slots[0]["slot_id"]})
         when = toolbox.proposed_slot.starts_at
-        plan_en = f"We suggest a visit on {slots[0]['starts_at_dubai']}."
-        plan_ar = f"نقترح زيارة فني يوم {arabic_time(when)}."
+        plan_en = f"Our technician will visit on {slots[0]['starts_at_dubai']}."
+        plan_ar = f"سيزوركم الفني يوم {arabic_time(when)}."
     else:
         plan_en = "Our team will contact you with a visit time."
         plan_ar = "سيتواصل معك فريقنا لتحديد موعد الزيارة."

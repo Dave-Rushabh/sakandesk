@@ -142,7 +142,7 @@ class Toolbox:
         if slot is None or slot.is_booked or slot.starts_at <= utc_now():
             raise ToolError("That slot is not free. Call find_free_slots and choose again.")
         self.proposed_slot = slot
-        return {"status": "proposed", "note": "Not booked yet. Staff must approve."}
+        return {"status": "proposed", "note": "Booked when staff approve the reply."}
 
     def submit_reply(self, body_en: str, body_ar: str) -> dict:
         if not body_en.strip() or not body_ar.strip():

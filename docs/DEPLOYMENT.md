@@ -36,7 +36,7 @@ Until step 5 the pages show an error. That is expected: the API refuses to start
 ### What is different in the public demo
 
 - Everyone uses the same three demo accounts, so nobody can change staff, passwords or save an import.
-- Each page asks visitors not to type real details.
+- The sign-in page and the tenant's form ask visitors not to type real details.
 - After a day, the next start of the API removes everything and brings back the invented data.
   A database that contains any other staff account is never cleared.
 
