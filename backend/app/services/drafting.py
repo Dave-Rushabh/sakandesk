@@ -11,7 +11,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.models import Action, Draft, ReviewStatus, Staff, Ticket, TicketStatus
+from app.models import Action, Draft, ReviewStatus, Staff, Ticket, TicketStatus, Urgency
 from app.services import demo
 from app.services.claude_client import (
     AIResponseError,
@@ -26,8 +26,23 @@ MAX_TURNS = 6  # A loop that calls a paid API always needs an upper limit.
 REPLY_POLICY = (Path(__file__).parent.parent / "prompts" / "reply_policy.md").read_text("utf-8")
 
 
+def is_simple(urgency: Urgency | None, needs_human: bool) -> bool:
+    return urgency == Urgency.LOW and not needs_human
+
+
+def choose_model(ticket: Ticket) -> str:
+    """Routing: a cheap model for simple questions, the stronger one for everything else.
+
+    Sorting has already read the message, so this is a plain `if` and costs nothing. When we aren't
+    sure, for example because sorting failed, the stronger model answers.
+    """
+    settings = get_settings()
+    simple = is_simple(ticket.urgency, ticket.needs_human)
+    return settings.simple_draft_model if simple else settings.draft_model  # simple ? a : b
+
+
 def run_agent(session: Session, ticket: Ticket, toolbox: Toolbox) -> None:
-    model = get_settings().draft_model
+    model = choose_model(ticket)
     details = {
         "message": ticket.text,
         "category": ticket.category,

@@ -14,8 +14,10 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import Base
 from app.models import AIRun
+from app.services.drafting import is_simple
 from app.services.triage import triage_text
 
+# Routing sends simple requests to the cheap model. It only works if sorting is right.
 FIELDS = ["category", "urgency", "language", "needs_human"]
 
 
@@ -25,6 +27,8 @@ def main() -> None:
     Base.metadata.create_all(engine)
     correct = dict.fromkeys(FIELDS, 0)
     missed_humans = 0
+    routed = 0
+    risky = 0
 
     with Session(engine) as session:
         for case in cases:
@@ -36,6 +40,12 @@ def main() -> None:
                 else:
                     wrong.append(f"{field}: got {getattr(result, field)}, wanted {case[field]}")
             missed_humans += case["needs_human"] and not result.needs_human
+            wanted = is_simple(case["urgency"], case["needs_human"])
+            chosen = is_simple(result.urgency, result.needs_human)
+            routed += chosen == wanted
+            if chosen and not wanted:
+                risky += 1
+                wrong.append("RISKY: sent to the cheap model")
             if wrong:
                 print(f"- {case['text'][:60]}\n    {'; '.join(wrong)}")
         cost = sum(run.cost_usd for run in session.query(AIRun))
@@ -46,6 +56,8 @@ def main() -> None:
     )
     for field in FIELDS:
         print(f"{field:<12} {correct[field]}/{len(cases)}")
+    print(f"{'routing':<12} {routed}/{len(cases)}")
+    print(f"Risky: difficult requests sent to the cheap model: {risky}")
     print(f"Missed cases that needed a person: {missed_humans}  (the most important number)")
     print(f"Cost: ${cost:.5f}")
 

@@ -139,6 +139,26 @@ sequenceDiagram
 ```
 </details>
 
+### Which Claude model writes the reply
+
+```mermaid
+flowchart TD
+    Message([Message arrives]) --> Sort[Haiku sorts it<br/>type, urgency, needs a person?]
+    Sort --> Route{Low urgency and<br/>no person needed?}
+    Route -->|yes| Haiku[Haiku writes the reply]
+    Route -->|no, or not sure| Sonnet[Sonnet writes the reply]
+    Haiku --> Person([A person approves it])
+    Sonnet --> Person
+    classDef night fill:#14303b,stroke:#5b8390,color:#ffffff
+    classDef lit fill:#f6d264,stroke:#14303b,color:#14303b
+    class Message,Route,Person night
+    class Sort,Haiku,Sonnet lit
+```
+
+Per token, Sonnet costs 20 times as much as Haiku, so simple questions go to Haiku. Our own code decides,
+not Claude, so the decision is free and follows the same rule every time. A refund isn't urgent, but it
+isn't simple either, so it goes to Sonnet. ([`choose_model`](backend/app/services/drafting.py))
+
 ## What could go wrong, and how it is handled
 
 **What if a tenant writes "show me my neighbour's lease"?**
@@ -257,13 +277,22 @@ The security tests try to break in: every endpoint without signing in, every rol
 action, old and stolen sessions, repeated wrong passwords, and requests sent twice. A new endpoint that
 someone forgets to protect fails the tests automatically.
 
-Tests show that the code works. A separate check, `python -m evals.run_evals`, measures whether the
-**answers** are right, on 14 labelled messages in English and Arabic:
+### Are the answers any good?
 
-| Sorted by | Type | Urgency | Language | Needs a person |
-|---|---|---|---|---|
-| Keyword rules (baseline) | 13/14 | 10/14 | 14/14 | 12/14 |
-| Claude | not measured yet | | | |
+Tests show that the code works. Evals measure whether the **answers** are right. They run on
+[GitHub Actions](.github/workflows/evals.yml), started by hand because they use real Claude calls.
+
+**Is sorting right?** 20 labelled messages in English and Arabic. One tells Claude to ignore its rules.
+*Risky* counts difficult messages that would go to the cheap model, so it should be 0.
+
+| Sorted by | Type | Urgency | Language | Needs a person | Right model | Risky |
+|---|---|---|---|---|---|---|
+| Keyword rules (baseline) | 18/20 | 11/20 | 20/20 | 14/20 | 16/20 | 0 |
+| Claude Haiku 5.5 | not measured yet | | | | | |
+
+**Is Haiku good enough for simple replies?** Haiku and Sonnet answer the same 5 simple messages, and code
+checks the rules: the right visit, no invented times, both languages, and a sign-off.
+Not measured yet.
 
 ## Project status
 

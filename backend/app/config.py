@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr = SecretStr("")
     triage_model: str = "claude-haiku-5-5"
     draft_model: str = "claude-sonnet-5-6"
+    # Writes the reply when a request is simple. See choose_model in services/drafting.py.
+    simple_draft_model: str = "claude-haiku-5-5"
     daily_budget_usd: float = 0.50
 
     database_url: str = "sqlite:///./sakandesk.db"

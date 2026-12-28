@@ -60,14 +60,18 @@ def raise_urgency_if_needed(session: Session, ticket: Ticket, body: str) -> None
     try:
         result = triage_text(session, body, ticket_id=ticket.id)
     except APIError, AIResponseError, BudgetExceededError:
+        # Nobody has checked this message, and it could say "sparks". Ask a person to read it.
         logger.exception("Could not check a follow-up message on ticket %s", ticket.id)
+        ticket.needs_human = True
+        session.commit()
         return
+    # "I want a refund" isn't urgent, but it does need a person.
+    ticket.needs_human = ticket.needs_human or result.needs_human
     before = ticket.urgency or Urgency.LOW
     if MOST_URGENT_FIRST.index(result.urgency) < MOST_URGENT_FIRST.index(before):
         ticket.urgency = result.urgency
-        ticket.needs_human = ticket.needs_human or result.needs_human
         record(session, Action.REQUEST_SORTED, ticket=ticket, urgency=result.urgency)
-        session.commit()
+    session.commit()
 
 
 def text_to_send(draft: Draft) -> str:

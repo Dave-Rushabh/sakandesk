@@ -6,7 +6,7 @@ import pytest
 
 from app.models import AIRun, Category, Language, Ticket, Urgency
 from app.schemas import TriageResult
-from app.services import drafting, triage
+from app.services import chat, drafting, triage
 from app.services.claude_client import AIResponseError, calculate_cost
 from app.services.tools import Toolbox, ToolError
 
@@ -131,3 +131,57 @@ def test_claude_cannot_choose_the_tenant(session):
     toolbox = Toolbox(session, session.query(Ticket).first())
     with pytest.raises(ToolError):
         toolbox.run("get_tenant_and_lease", {"tenant_id": 2})
+
+
+# ---- Routing: which model writes the reply ----
+
+
+@pytest.mark.parametrize(
+    ("urgency", "needs_human", "model"),
+    [
+        (Urgency.LOW, False, "claude-haiku-5-5"),
+        (Urgency.LOW, True, "claude-sonnet-5-6"),  # A refund isn't urgent, but it isn't simple.
+        (Urgency.NORMAL, False, "claude-sonnet-5-6"),
+        (Urgency.EMERGENCY, True, "claude-sonnet-5-6"),
+        (None, False, "claude-sonnet-5-6"),  # Sorting failed, so we don't know.
+    ],
+)
+def test_only_simple_requests_go_to_the_cheap_model(
+    session, with_api_key, monkeypatch, urgency, needs_human, model
+):
+    ticket = session.query(Ticket).first()
+    ticket.urgency, ticket.needs_human = urgency, needs_human
+    answer = tool_call("submit_reply", body_en="Hello", body_ar="مرحباً")
+    fake = use(monkeypatch, drafting, FakeClaude(answer))
+    drafting.create_draft(session, ticket)
+    assert fake.requests[0]["model"] == model
+    assert session.query(AIRun).one().model == model
+
+
+def simple_ticket(session):
+    ticket = session.query(Ticket).first()
+    ticket.urgency, ticket.needs_human = Urgency.LOW, False
+    return ticket
+
+
+def test_a_refund_in_a_follow_up_leaves_the_cheap_model(session, monkeypatch):
+    ticket = simple_ticket(session)
+    result = TriageResult(
+        category=Category.OTHER, urgency=Urgency.LOW, language=Language.EN,
+        summary_en="Wants a refund.", summary_ar="يريد استرداد المال.", needs_human=True,
+    )  # fmt: skip
+    monkeypatch.setattr(chat, "triage_text", lambda *_, **__: result)
+    chat.raise_urgency_if_needed(session, ticket, "I want my money back")
+    assert ticket.urgency == Urgency.LOW
+    assert drafting.choose_model(ticket) == "claude-sonnet-5-6"
+
+
+def test_an_unchecked_follow_up_asks_for_a_person(session, monkeypatch):
+    def fail(*_, **__):
+        raise AIResponseError("cut off")
+
+    ticket = simple_ticket(session)
+    monkeypatch.setattr(chat, "triage_text", fail)
+    chat.raise_urgency_if_needed(session, ticket, "Now I see sparks")
+    assert ticket.needs_human is True
+    assert drafting.choose_model(ticket) == "claude-sonnet-5-6"
