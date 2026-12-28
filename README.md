@@ -96,25 +96,55 @@ The finished site follows the design on every screen size. In Arabic the whole l
 ## Architecture
 
 ```mermaid
-flowchart LR
-    Tenant([Tenant]) --> Site[Property company's website]
-    Site -->|intake key and secret link| API[FastAPI]
-    Staff([Staff]) --> Web[Next.js website]
-    Web -->|service key and session| API
-    API --> DB[(PostgreSQL)]
-    API --> Triage[Sorting<br/>one call, typed answer]
-    API --> Agent[Drafting agent<br/>tool loop]
-    Triage --> Claude{{Claude API}}
-    Agent <--> Claude
-    Agent -->|tools for one request only| DB
+flowchart TB
+    Tenant([Tenant]) <-->|request, chat, progress| TPage
+    Staff([Staff]) <-->|board, chat, approval| SPage
+    subgraph Web["Website: Next.js"]
+        TPage[Tenant pages<br/>secret link]
+        SPage[Team pages<br/>sign-in and roles]
+    end
+    subgraph Api["Private API: Python and FastAPI"]
+        Rules[Permissions, limits, history]
+        Sort[1. Sorting<br/>one call, typed answer]
+        Draft[2. Drafting agent<br/>tool loop]
+        Ask[3. Ask<br/>read-only tool loop]
+    end
+    TPage <-->|intake key| Rules
+    SPage <-->|service key and session| Rules
+    Rules --> Sort & Draft & Ask
+    Sort --> Haiku{{Claude Haiku}}
+    Ask <--> Haiku
+    Draft <-->|simple requests| Haiku
+    Draft <-->|everything else| Sonnet{{Claude Sonnet}}
+    Rules <--> DB[(PostgreSQL)]
+    Draft -->|tools for one request only| DB
+    Ask -->|search and read only| DB
     classDef night fill:#14303b,stroke:#5b8390,color:#ffffff
     classDef lit fill:#f6d264,stroke:#14303b,color:#14303b
-    class Tenant,Site,Staff,Web,API,DB,Triage,Agent night
-    class Claude lit
+    class Tenant,Staff,TPage,SPage,Rules,Sort,Draft,Ask,DB night
+    class Haiku,Sonnet lit
+    style Web fill:#e9f0f3,stroke:#5b8390,color:#14303b
+    style Api fill:#e9f0f3,stroke:#5b8390,color:#14303b
 ```
 
-The browser never calls the API directly, so every key stays on a server. Each property company gets its
-own copy with its own database, so no other company's data is ever in it.
+The browser never calls the API directly, so every key stays on a server. Claude never touches the database:
+it asks for a tool, and our Python code runs it. Each property company gets its own copy with its own
+database, so no other company's data is ever in it.
+
+### One message, from start to finish
+
+| | What happens | Who does it | Code |
+|---|---|---|---|
+| 1 | The tenant sends a message. It is saved first, and the tenant gets a secret link at once | API | [`intake.py`](backend/app/routers/intake.py) |
+| 2 | The message is sorted in the background: type, urgency, summary in both languages, needs a person? | Claude Haiku | [`triage.py`](backend/app/services/triage.py) |
+| 3 | The home lights up on the team's board, without reloading the page | Live updates | [`live.py`](backend/app/services/live.py) |
+| 4 | Someone on the team clicks *Suggest a reply*, and our code chooses the model | Python, a plain `if` | [`drafting.py`](backend/app/services/drafting.py) |
+| 5 | Claude asks for the lease and the technicians' free times, suggests a visit and writes the reply in both languages | Claude and our tools | [`tools.py`](backend/app/services/tools.py) |
+| 6 | A manager reads, edits and approves. The reply is sent and the visit is booked together | **A person** | [`drafts.py`](backend/app/routers/drafts.py) |
+| 7 | The tenant sees the reply and the visit on their page. A new message is checked again, and can only raise the urgency | Claude Haiku | [`chat.py`](backend/app/services/chat.py) |
+
+If Claude is down or the daily budget is used up, messages are still saved and shown, and staff write the
+reply themselves. A follow-up that Claude couldn't check is marked for personal attention.
 
 <details>
 <summary><b>What happens when a reply is written</b></summary>
@@ -125,7 +155,7 @@ sequenceDiagram
     participant API as FastAPI
     participant Claude
     participant DB as PostgreSQL
-    Staff->>API: Write a draft
+    Staff->>API: Suggest a reply
     loop Up to 6 turns, within the daily budget
         API->>Claude: Request, reply rules, tools
         Claude-->>API: Asks for a tool
@@ -134,8 +164,8 @@ sequenceDiagram
     end
     Claude-->>API: Reply in English and Arabic
     API->>DB: Save as pending
-    Staff->>API: Approve
-    API->>DB: Approve reply and book visit together
+    Staff->>API: Edit and approve (manager or admin)
+    API->>DB: Send reply and book visit together
 ```
 </details>
 
