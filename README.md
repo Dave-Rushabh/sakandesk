@@ -324,6 +324,24 @@ unclear, so we changed the rule, not the model. Neither model invented an openin
 <sub>Measured on 28 December 2026. Claude's answers vary a little: urgency was 17/20 in two runs and 18/20 in two
 others. These sets are small, so they show problems but don't prove quality.</sub>
 
+## Known limit: very long chats
+
+Claude knows only what is in the current request. For a suggested reply, the app sends the first message and
+the **last 20 messages** of the chat ([`drafting.py`](backend/app/services/drafting.py)). Repair chats are
+usually short, so this is simple and cheap. But in a long chat, a detail in the middle is missing. If a tenant
+wrote "I'm allergic to dogs" in message 30 of 200, Claude doesn't see it. A person still approves every reply.
+
+What we would do if real chats become longer, in this order:
+
+| Step | Why | Watch out for |
+|---|---|---|
+| 1. Send the whole chat, up to 200 messages | Simplest, and nothing is lost. A few cents for an extremely long chat, by our estimate | Tell staff when a chat is even longer |
+| 2. Summarise the older messages (compaction) | Keeps extremely long chats affordable | The summary can also lose the detail |
+| 3. Save important facts for each tenant (memory) | Also helps with the tenant's next request | Use the tenant's id, not the name. Health details need extra care |
+
+Each step needs its own eval first: a long chat with one important fact in the middle, and a check that the
+reply respects it. Prompt caching doesn't solve this. It makes repeated rules cheaper, but adds no knowledge.
+
 ## Project status
 
 The full flow works, with real Claude and in demo mode. Next:
