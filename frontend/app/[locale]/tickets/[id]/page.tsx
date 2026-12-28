@@ -33,12 +33,13 @@ export default async function TicketPage({ params }: PageProps<"/[locale]/ticket
   const mayReview = me.permissions.includes("review_replies");
   const summary = locale === "ar" ? ticket.summary_ar : ticket.summary_en;
   const building = nameOf(ticket.unit.building, locale);
-  const action = (id: number, intent: string, submit: string, busy: string, primary = false) => (
-    <Form action={updateTicket} locale={locale} submit={submit} busy={busy} primary={primary}>
+  const action = (id: number, intent: string, submit: string, busy: string, primary = false, blocked?: string) => (
+    <Form action={updateTicket} locale={locale} submit={submit} busy={busy} primary={primary} blocked={blocked}>
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="intent" value={intent} />
     </Form>
   );
+  const noReplies = me.ai_limit_reached ? t.limit.reply : undefined;
   const draft = ticket.status === "awaiting_approval" ? ticket.drafts.findLast((x) => x.status === "pending") : undefined;
   const visit = draft?.proposed_slot ?? ticket.booked_visit;
   const day = visit && dateParts(visit.starts_at, locale);
@@ -113,12 +114,12 @@ export default async function TicketPage({ params }: PageProps<"/[locale]/ticket
         )}
 
         {ticket.status === "new" && (
-          action(ticket.id, "triage", t.ticket.sort, t.ticket.sorting, true)
+          action(ticket.id, "triage", t.ticket.sort, t.ticket.sorting, true, me.ai_limit_reached ? t.limit.sort : undefined)
         )}
         {ticket.status === "triaged" && (
           <section className="suggest">
-            <p>{t.ticket.noReply}</p>
-            {action(ticket.id, "draft", t.ticket.write, t.ticket.writing, true)}
+            {!noReplies && <p>{t.ticket.noReply}</p>}
+            {action(ticket.id, "draft", t.ticket.write, t.ticket.writing, true, noReplies)}
           </section>
         )}
         {draft ? (
@@ -130,7 +131,7 @@ export default async function TicketPage({ params }: PageProps<"/[locale]/ticket
             <details>
               <summary>{t.ticket.basedOn}</summary>
               <ol>{draft.steps.map((step, index) => <li key={index}>{t.steps[step]}</li>)}</ol>
-              {action(ticket.id, "draft", t.ticket.rewrite, t.ticket.writing)}
+              {action(ticket.id, "draft", t.ticket.rewrite, t.ticket.writing, false, noReplies)}
             </details>
             <details>
               <summary>{t.ticket.own}</summary>

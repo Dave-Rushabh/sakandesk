@@ -26,6 +26,7 @@ from app.security import (
     refuse_in_public_demo,
 )
 from app.seed import DEMO_PASSWORD, DEMO_STAFF
+from app.services.claude_client import limit_reached
 from app.services.history import record
 
 router = APIRouter(prefix="/api/auth", tags=["signing in"])
@@ -108,6 +109,8 @@ def me(signed_in: CurrentSession, session: SessionDep) -> MeOut:
             select(func.count(Ticket.id)).where(Ticket.has_new_message.is_(True))
         ),
         demo_mode=get_settings().demo_mode,
+        # Demo mode costs nothing, so it never reaches the limit.
+        ai_limit_reached=not get_settings().demo_mode and limit_reached(session),
     )
 
 

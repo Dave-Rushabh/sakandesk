@@ -49,6 +49,11 @@ const en = {
   },
   needsHuman: "Needs personal attention",
   notSorted: "Not sorted yet",
+  limit: {
+    reply: "Today's AI limit is used up. Please write your own reply. AI is back at 4:00 AM, Dubai time.",
+    sort: "Today's AI limit is used up. Please read this request yourself. AI is back at 4:00 AM, Dubai time.",
+    ask: "Today's AI limit is used up, but search still works. AI is back at 4:00 AM, Dubai time.",
+  },
   ticket: {
     back: "All requests", message: "Tenant's message", received: "Received", contact: "Reported by", phone: "Phone", source: "Came from", fromWebsite: "Website", fromStaff: "Staff", history: "History of this request",
     waitingForManager: "Waiting for a manager to approve this reply.", tenant: "Tenant",
@@ -224,6 +229,11 @@ const ar: Dictionary = {
   },
   needsHuman: "يحتاج إلى متابعة شخصية",
   notSorted: "لم يُصنَّف بعد",
+  limit: {
+    reply: "انتهى حد الذكاء الاصطناعي لهذا اليوم. يرجى كتابة الرد بنفسك. يعود عند الرابعة صباحاً بتوقيت دبي.",
+    sort: "انتهى حد الذكاء الاصطناعي لهذا اليوم. يرجى قراءة هذا الطلب بنفسك. يعود عند الرابعة صباحاً بتوقيت دبي.",
+    ask: "انتهى حد الذكاء الاصطناعي لهذا اليوم، لكن البحث ما زال يعمل. يعود عند الرابعة صباحاً بتوقيت دبي.",
+  },
   ticket: {
     back: "كل الطلبات", message: "رسالة المستأجر", received: "وقت الاستلام", contact: "مُقدّم الطلب", phone: "الهاتف", source: "مصدر الطلب", fromWebsite: "الموقع", fromStaff: "الموظفون", history: "سجل هذا الطلب",
     waitingForManager: "بانتظار موافقة المدير على هذا الرد.", tenant: "المستأجر",

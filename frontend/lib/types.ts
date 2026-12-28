@@ -17,7 +17,7 @@ export type Action =
 export interface StaffMember {
   id: number; email: string; name: string; role: Role; is_active: boolean; must_change_password: boolean;
 }
-export interface Me extends StaffMember { permissions: Permission[]; new_messages: number; demo_mode: boolean }
+export interface Me extends StaffMember { permissions: Permission[]; new_messages: number; demo_mode: boolean; ai_limit_reached: boolean }
 export interface DemoAccount { email: string; name: string; role: Role; password: string }
 
 export interface BuildingName { name_en: string; name_ar: string }

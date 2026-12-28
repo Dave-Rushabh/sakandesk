@@ -94,6 +94,8 @@ main { min-inline-size: 0; padding: 1.25rem var(--gutter) 4rem; }
 .button.primary { border-color: var(--action); background: var(--action); color: #fff; }
 .button.primary:hover { border-color: var(--ink); background: var(--ink); }
 .button:disabled { opacity: 0.65; cursor: progress; }
+.button[data-blocked] { cursor: not-allowed; }
+.limit-note { margin-block: 0.75rem; font-weight: 600; }
 .error { color: var(--emergency); margin-block: 0.5rem; }
 .demo-note { max-width: none; margin-block-end: 1.75rem; padding: 0.625rem 1rem; border-radius: 6px; background: var(--mist); font-size: 0.875rem; }
 

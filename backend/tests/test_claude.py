@@ -122,6 +122,7 @@ def test_budget_stops_new_calls(client, session, with_api_key, monkeypatch):
     )  # fmt: skip
     session.commit()
     ticket = session.query(Ticket).first()
+    assert client.get("/api/auth/me").json()["ai_limit_reached"] is True
     assert client.post(f"/api/tickets/{ticket.id}/draft").status_code == 429
     assert fake.requests == []
 

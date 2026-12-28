@@ -239,6 +239,7 @@ class MeOut(StaffOut):
     permissions: list[str]
     new_messages: int
     demo_mode: bool
+    ai_limit_reached: bool
 
 
 class DemoAccountOut(BaseModel):

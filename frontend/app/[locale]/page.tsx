@@ -71,7 +71,7 @@ export default async function Board({ params, searchParams }: PageProps<"/[local
           <h1>{state ? t.board.done : t.board.title}</h1>
           <Link href={address(path, { q, state: state ? undefined : "answered" })}>{state ? t.board.title : t.board.done}</Link>
         </div>
-        <SearchBox locale={locale} q={q} keep={{ state, urgency }} />
+        <SearchBox locale={locale} q={q} keep={{ state, urgency }} blocked={me.ai_limit_reached} />
         <nav className="filters" aria-label={t.board.filter}>
           {[undefined, ...urgencies].map((x) => (
             <Link key={x ?? "all"} href={address(path, { q, state, urgency: x })} aria-current={x === urgency ? "true" : undefined} scroll={false}>

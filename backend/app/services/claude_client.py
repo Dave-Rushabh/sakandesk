@@ -56,11 +56,16 @@ def spent_today(session: Session) -> float:
     return float(session.scalar(query))
 
 
+def limit_reached(session: Session) -> bool:
+    """One limit for the whole app: staff and tenants share it."""
+    return spent_today(session) >= get_settings().daily_budget_usd
+
+
 def check_before_call(session: Session, model: str) -> None:
     """Refuse a call that we can't price or can't afford."""
     if model not in PRICES:
         raise ValueError(f"No price for {model}. Add it to PRICES in claude_client.py.")
-    if spent_today(session) >= get_settings().daily_budget_usd:
+    if limit_reached(session):
         raise BudgetExceededError("Today's AI budget is used up. It resets at midnight UTC.")
 
 

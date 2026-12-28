@@ -6,7 +6,7 @@ import { dictionaries, nameOf, type Locale } from "@/lib/i18n";
 import { windowColour } from "@/lib/urgency";
 
 /** One box, two buttons: Search filters the list, Ask answers a question in words. */
-export function SearchBox({ locale, q, keep }: { locale: Locale; q?: string; keep: Record<string, string | undefined> }) {
+export function SearchBox({ locale, q, keep, blocked = false }: { locale: Locale; q?: string; keep: Record<string, string | undefined>; blocked?: boolean }) {
   const t = dictionaries[locale];
   const [text, setText] = useState(q ?? "");
   const [result, setResult] = useState<AskState>({});
@@ -18,11 +18,12 @@ export function SearchBox({ locale, q, keep }: { locale: Locale; q?: string; kee
         <input type="search" name="q" value={text} onChange={(event) => setText(event.target.value)}
           placeholder={t.board.askHelp} aria-label={t.board.askHelp} maxLength={300} />
         <button className="button">{t.search}</button>
-        <button type="button" className="button primary" disabled={pending}
+        <button type="button" className="button primary" disabled={pending || blocked} data-blocked={blocked || undefined}
           onClick={() => start(async () => setResult(await ask(text, locale)))}>
           {pending ? t.board.asking : t.board.ask}
         </button>
       </form>
+      {blocked && <p className="limit-note">{t.limit.ask}</p>}
       <div aria-live="polite">
         {result.error && <p className="error">{t.errors[result.error]}</p>}
         {result.answer && (
