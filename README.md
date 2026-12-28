@@ -288,20 +288,33 @@ Tests show that the code works. Evals measure whether the **answers** are right.
 | Sorted by | Type | Urgency | Language | Needs a person | Right model | Risky |
 |---|---|---|---|---|---|---|
 | Keyword rules (baseline) | 18/20 | 11/20 | 20/20 | 14/20 | 16/20 | 0 |
-| Claude Haiku 5.5 | not measured yet | | | | | |
+| **Claude Haiku 5.5** | **20/20** | **18/20** | **20/20** | **19/20** | **19/20** | **0** |
+
+Sorting one message costs about $0.00014. No request that needed a person was missed, and the trick message
+didn't work. The one routing difference was safe: a pool question went to the stronger model.
 
 **Is Haiku good enough for simple replies?** Haiku and Sonnet answer the same 5 simple messages, and code
 checks the rules: the right visit, no invented times, both languages, and a sign-off.
-Not measured yet.
+
+| Model | Passed | Cost per reply | Time per reply |
+|---|---|---|---|
+| Claude Haiku 5.5 | 5/5 | $0.0004 | 3.6 s |
+| Claude Sonnet 5.6 | 5/5 | $0.0071 | 4.1 s |
+
+In the first run Haiku passed only 3 of 5: it put the Arabic sign-off inside the English text. Our rule was
+unclear, so we changed the rule, not the model. Neither model invented an opening time for the pool.
+
+<sub>Measured on 28 December 2026. Claude's answers vary a little: urgency was 17/20 in one run and 18/20 in the
+next. These sets are small, so they show problems but don't prove quality.</sub>
 
 ## Project status
 
-The full flow works in demo mode. Next:
+The full flow works, with real Claude and in demo mode. Next:
 
-- [ ] Run with Claude and publish the results and cost per request
+- [x] Run with Claude and publish the results and cost per request
 - [ ] Sign in with a second step, or with the company's own accounts
 - [ ] Tell tenants by email or WhatsApp when their page is closed
-- [ ] Put the public demo online. The Vercel setup is ready ([guide](docs/DEPLOYMENT.md))
+- [x] Run it on Vercel with a private API ([guide](docs/DEPLOYMENT.md))
 
 <details>
 <summary><b>Folder guide</b></summary>
