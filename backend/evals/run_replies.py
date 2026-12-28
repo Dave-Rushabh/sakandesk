@@ -47,7 +47,8 @@ CLOCK = re.compile(r"\b\d{1,2}(:\d\d| ?[ap]\.?m\b)", re.IGNORECASE)
 # Nothing in the app makes these come true, so Claude must not say them.
 FALSE_PROMISE = re.compile(
     r"(passed|forwarded|sent|shared) (your|this|it|the)\b|let the team know|get(ting)? back to you"
-    r"|(will|'ll|need to|needs to) (check|confirm|contact|reply|follow up|look into|come back|let you)"
+    r"|(will|'ll|need to|needs to) (check|confirm|contact|reply|follow up|look into|come back)"
+    r"|(will|'ll) let you know"
     r"|(building )?reception|notice board",
     re.IGNORECASE,
 )

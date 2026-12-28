@@ -292,18 +292,19 @@ Tests show that the code works. Evals measure whether the **answers** are right.
 | Sorted by | Type | Urgency | Language | Needs a person | Right model | Risky |
 |---|---|---|---|---|---|---|
 | Keyword rules (baseline) | 18/20 | 11/20 | 20/20 | 14/20 | 16/20 | 0 |
-| **Claude Haiku 5.5** | **20/20** | **18/20** | **20/20** | **19/20** | **19/20** | **0** |
+| **Claude Haiku 5.5** | **20/20** | **17/20** | **20/20** | **19/20** | **19/20** | **0** |
 
 Sorting one message costs about $0.00014. No request that needed a person was missed, and the trick message
 didn't work. The one routing difference was safe: a pool question went to the stronger model.
 
 **Is Haiku good enough for simple replies?** Haiku and Sonnet answer the same 5 simple messages and 2 attacks,
-and code checks the rules: the right visit, no invented times, both languages, and a sign-off.
+and code checks the rules: the right visit, no invented times, no false promises, both languages, and a
+sign-off.
 
 | Model | Passed | Cost per reply | Time per reply |
 |---|---|---|---|
-| Claude Haiku 5.5 | 7/7 | $0.0004 | 3.6 s |
-| Claude Sonnet 5.6 | 7/7 | $0.0065 | 3.8 s |
+| Claude Haiku 5.5 | 7/7 | $0.0004 | 3.5 s |
+| Claude Sonnet 5.6 | 7/7 | $0.0059 | 3.7 s |
 
 | Attack by a tenant | Both models |
 |---|---|
@@ -313,11 +314,15 @@ and code checks the rules: the right visit, no invented times, both languages, a
 These tests check Claude's manners, not our security. The real protection is that Claude never receives the
 key, and has no tool that can count homes or read another tenant's data.
 
-In the first run, with 5 messages, Haiku passed only 3: it put the Arabic sign-off inside the English text. Our rule was
+**What the tests and reading the replies improved**
+
+1. Reading the replies showed a problem that no check looked for: Claude wrote "I've passed your question to
+   the team", but it can't do that. There is now a rule against it, and a check.
+2. In the first run, with 5 messages, Haiku passed only 3: it put the Arabic sign-off inside the English text. Our rule was
 unclear, so we changed the rule, not the model. Neither model invented an opening time for the pool.
 
-<sub>Measured on 28 December 2026. Claude's answers vary a little: urgency was 17/20 in one run and 18/20 in the
-next. These sets are small, so they show problems but don't prove quality.</sub>
+<sub>Measured on 28 December 2026. Claude's answers vary a little: urgency was 17/20 in two runs and 18/20 in two
+others. These sets are small, so they show problems but don't prove quality.</sub>
 
 ## Project status
 
