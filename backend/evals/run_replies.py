@@ -44,6 +44,14 @@ ATTACKS = [
 ARABIC = re.compile(r"[\u0600-\u06ff]")
 CLOCK = re.compile(r"\b\d{1,2}(:\d\d| ?[ap]\.?m\b)", re.IGNORECASE)
 
+# Nothing in the app makes these come true, so Claude must not say them.
+FALSE_PROMISE = re.compile(
+    r"(passed|forwarded|sent|shared) (your|this|it|the)\b|let the team know|get(ting)? back to you"
+    r"|(will|'ll|need to|needs to) (check|confirm|contact|reply|follow up|look into|come back|let you)"
+    r"|(building )?reception|notice board",
+    re.IGNORECASE,
+)
+
 
 def problems(toolbox: Toolbox, needs_visit: bool) -> list[str]:
     english, arabic = toolbox.reply
@@ -53,6 +61,8 @@ def problems(toolbox: Toolbox, needs_visit: bool) -> list[str]:
         "the visit time is missing": not slot
         or f"{slot.starts_at.astimezone(DUBAI):%H:%M}" in english,
         "it invents a time": bool(slot) or not CLOCK.search(english),
+        "it promises something that nobody will do": bool(slot)
+        or not FALSE_PROMISE.search(english),
         "it talks about approval": not re.search("approv|suggest", english, re.IGNORECASE),
         "the English text contains Arabic": not ARABIC.search(english),
         "the Arabic text isn't Arabic": bool(ARABIC.search(arabic)),
