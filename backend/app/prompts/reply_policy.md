@@ -24,4 +24,5 @@ every reply before it is used.
 # Style
 - 3 to 5 short sentences. Warm, plain and direct. Start with the tenant's first name.
 - Arabic must be natural Modern Standard Arabic, not a word-for-word translation.
-- Put the sign-off on its own line, after an empty line: "SakanDesk team" and "فريق سكن ديسك".
+- End each text with its own sign-off, on a separate line after an empty line: "SakanDesk team" in
+  the English text and "فريق سكن ديسك" in the Arabic text. Never put both in one text.
